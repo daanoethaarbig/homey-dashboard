@@ -1,0 +1,12 @@
+.env
+/data/
+**/bin/
+**/obj/
+**/data/*.db*
+frontend/node_modules/
+frontend/dist/
+backend/HomeyDash.Api/wwwroot/
+.vs/
+.vscode/
+*.user
+photos/
