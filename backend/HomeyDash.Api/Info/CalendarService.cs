@@ -6,7 +6,7 @@ using Ical.Net.DataTypes;
 namespace HomeyDash.Api.Info;
 
 /// <summary>Start/End: ISO UTC for timed events, "yyyy-MM-dd" for all-day events (End exclusive).</summary>
-public record CalendarEventDto(string Title, string Start, string End, bool AllDay, string? Location, string Calendar, string Color);
+public record CalendarEventDto(string Title, string Start, string End, bool AllDay, string? Location, string Calendar, string Color, bool Busy = false);
 public record CalendarDto(List<CalendarEventDto> Events, List<string> Errors);
 
 /// <summary>Reads private iCal links (e.g. Google Calendar "secret address in iCal format"). Cached 5 minutes per link.</summary>
@@ -27,18 +27,7 @@ public class CalendarService(IcalLoader ical, SettingsStore settings, GoogleCale
             try
             {
                 var cal = await ical.LoadAsync(src.Url, ct);
-                foreach (var o in cal.GetOccurrences(from).TakeWhileBefore(until))
-                {
-                    if (o.Source is not CalendarEvent e) continue;
-                    var start = o.Period.StartTime;
-                    var end = o.Period.EffectiveEndTime ?? start;
-                    var allDay = !start.HasTime;
-                    events.Add(new CalendarEventDto(
-                        string.IsNullOrWhiteSpace(e.Summary) ? "(geen titel)" : e.Summary,
-                        allDay ? start.Date.ToString("yyyy-MM-dd") : start.AsUtc.ToString("o"),
-                        allDay ? end.Date.ToString("yyyy-MM-dd") : end.AsUtc.ToString("o"),
-                        allDay, e.Location, src.Name, src.Color));
-                }
+                events.AddRange(FromIcal(cal, src, from, until));
             }
             catch (Exception ex)
             {
@@ -51,6 +40,24 @@ public class CalendarService(IcalLoader ical, SettingsStore settings, GoogleCale
         events.AddRange(googleEvents);
         errors.AddRange(googleErrors);
 
-        return new CalendarDto(events.OrderBy(e => e.Start, StringComparer.Ordinal).Take(200).ToList(), errors);
+        return new CalendarDto(CalendarEvents.Finish(events), errors);
+    }
+
+    public static IEnumerable<CalendarEventDto> FromIcal(Calendar cal, CalendarSource src, CalDateTime from, CalDateTime until)
+    {
+        foreach (var o in cal.GetOccurrences(from).TakeWhileBefore(until))
+        {
+            if (o.Source is not CalendarEvent e) continue;
+            var start = o.Period.StartTime;
+            var end = o.Period.EffectiveEndTime ?? start;
+            var allDay = !start.HasTime;
+            var priv = string.Equals(e.Class, "PRIVATE", StringComparison.OrdinalIgnoreCase)
+                       || string.Equals(e.Class, "CONFIDENTIAL", StringComparison.OrdinalIgnoreCase);
+            yield return new CalendarEventDto(
+                string.IsNullOrWhiteSpace(e.Summary) ? "(geen titel)" : e.Summary,
+                allDay ? start.Date.ToString("yyyy-MM-dd") : start.AsUtc.ToString("o"),
+                allDay ? end.Date.ToString("yyyy-MM-dd") : end.AsUtc.ToString("o"),
+                allDay, e.Location, src.Name, src.Color, CalendarEvents.IsBusy(src.Display, priv));
+        }
     }
 }

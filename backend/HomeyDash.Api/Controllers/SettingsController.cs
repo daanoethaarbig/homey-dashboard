@@ -19,7 +19,7 @@ public class SettingsController(SettingsStore store, IOptions<EditorOptions> edi
         return new AppSettings
         {
             Screensaver = s.Screensaver, NightMode = s.NightMode, Weather = s.Weather, Popups = s.Popups, EnergyPrice = s.EnergyPrice, Waste = new WasteSettings(),
-            Calendars = s.Calendars.Select(c => new CalendarSource { Name = c.Name, Color = c.Color, Url = "" }).ToList(),
+            Calendars = s.Calendars.Select(c => new CalendarSource { Name = c.Name, Color = c.Color, Display = c.Display, Url = "" }).ToList(),
         };
     }
 
