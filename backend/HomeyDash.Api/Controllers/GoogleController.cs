@@ -18,7 +18,7 @@ public class GoogleController(GoogleCalendarClient google, GoogleStore store, IH
 {
     /// <summary>Public: does any connected Google calendar take part? (Widgets use this to decide whether to load the agenda.)</summary>
     [HttpGet("connected")]
-    public object Connected() => new { connected = google.Options.Configured && store.Get().Accounts.Any(a => !a.LoginLost && a.Calendars.Any(c => c.Enabled)) };
+    public object Connected() => new { connected = google.Options.Configured && store.Get().Accounts.Any(a => a.Calendars.Any(c => c.Enabled)) };
 
     [HttpGet("status"), RequireEditorPin]
     public GoogleStatus Status([FromQuery] string? origin)

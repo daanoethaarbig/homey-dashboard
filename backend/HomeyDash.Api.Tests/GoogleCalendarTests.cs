@@ -66,4 +66,46 @@ public class GoogleCalendarTests
         Assert.Equal("b.nl", doc.RootElement.GetProperty("hd").GetString());
         Assert.Null(OAuthTokens.IdTokenPayload("garbage"));
     }
+    private class StubHandler : HttpMessageHandler
+    {
+        public int Calls;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Calls++;
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.BadRequest)
+            {
+                Content = new StringContent("""{"error":"invalid_grant"}""")
+            });
+        }
+    }
+
+    [Fact]
+    public async Task Invalid_grant_marks_login_lost_and_stops_refreshing()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gcal-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new GoogleStore(dir);
+            store.Update(d => d.Accounts.Add(new GoogleAccount
+            {
+                Email = "x@gmail.com", RefreshToken = "r",
+                Calendars = [new GoogleCalendarEntry { Id = "a", Name = "A", Enabled = true }]
+            }));
+            var handler = new StubHandler();
+            var client = new GoogleCalendarClient(new HttpClient(handler), store,
+                Microsoft.Extensions.Options.Options.Create(new GoogleOptions { ClientId = "id", ClientSecret = "s" }),
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<GoogleCalendarClient>.Instance);
+            const string expected = "Google (x@gmail.com): opnieuw inloggen bij Instellingen → Agenda's";
+
+            var (_, errors) = await client.GetEventsAsync(DateTime.UtcNow, DateTime.UtcNow.AddDays(1), default);
+            Assert.True(store.Get().Accounts[0].LoginLost);
+            Assert.Equal([expected], errors);
+            Assert.Equal(1, handler.Calls);
+
+            var (_, errors2) = await client.GetEventsAsync(DateTime.UtcNow, DateTime.UtcNow.AddDays(1), default);
+            Assert.Equal([expected], errors2);
+            Assert.Equal(1, handler.Calls);
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
 }
