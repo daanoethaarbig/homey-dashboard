@@ -269,7 +269,7 @@ public class MicrosoftCalendarClient(HttpClient http, MicrosoftStore store, IOpt
 
         var result = new List<CalendarEventDto>();
         string? url = $"me/calendars/{Uri.EscapeDataString(cal.Id)}/calendarView" +
-                      $"?startDateTime={Uri.EscapeDataString(fromUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"))}&endDateTime={Uri.EscapeDataString(untilUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"))}" +
+                      $"?startDateTime={Uri.EscapeDataString(fromUtc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture))}&endDateTime={Uri.EscapeDataString(untilUtc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture))}" +
                       "&$select=subject,start,end,isAllDay,location,sensitivity,isCancelled,responseStatus&$top=250";
         while (url != null && result.Count < 1000)
         {
@@ -292,15 +292,35 @@ public class MicrosoftCalendarClient(HttpClient http, MicrosoftStore store, IOpt
         if (e.TryGetProperty("isCancelled", out var cancelled) && cancelled.ValueKind == JsonValueKind.True) return null;
         if (e.TryGetProperty("responseStatus", out var rs) && Str(rs, "response") == "declined") return null;
         if (!e.TryGetProperty("start", out var s) || !e.TryGetProperty("end", out var en)) return null;
-        if (!TryUtc(s, out var sd) || !TryUtc(en, out var ed)) return null;
         var allDay = e.TryGetProperty("isAllDay", out var ad) && ad.ValueKind == JsonValueKind.True;
-        var start = allDay ? sd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : sd.ToString("o");
-        var end = allDay ? ed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : ed.ToString("o");
+        string start, end;
+        if (allDay)
+        {
+            // All-day dates are taken as written: Graph may shift the offset on shared calendars.
+            if (!TryDateAsWritten(s, out start) || !TryDateAsWritten(en, out end)) return null;
+        }
+        else
+        {
+            if (!TryUtc(s, out var sd) || !TryUtc(en, out var ed)) return null;
+            start = sd.ToString("o");
+            end = ed.ToString("o");
+        }
         var title = Str(e, "subject");
         var location = e.TryGetProperty("location", out var l) ? Str(l, "displayName") : null;
         var priv = Str(e, "sensitivity") is "private" or "confidential";
         return new CalendarEventDto(string.IsNullOrWhiteSpace(title) ? "(geen titel)" : title, start, end, allDay,
             string.IsNullOrWhiteSpace(location) ? null : location, cal.Name, cal.Color, CalendarEvents.IsBusy(cal.Display, priv));
+    }
+
+    private static bool TryDateAsWritten(JsonElement dt, out string date)
+    {
+        date = "";
+        var text = Str(dt, "dateTime");
+        if (text == null || text.Length < 10) return false;
+        var head = text[..10];
+        if (!DateOnly.TryParseExact(head, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) return false;
+        date = head;
+        return true;
     }
 
     private static bool TryUtc(JsonElement dt, out DateTime utc) =>

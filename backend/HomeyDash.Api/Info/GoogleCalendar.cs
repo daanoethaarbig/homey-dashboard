@@ -269,7 +269,7 @@ public class GoogleCalendarClient(HttpClient http, GoogleStore store, IOptions<G
         do
         {
             var url = $"calendars/{Uri.EscapeDataString(cal.Id)}/events?singleEvents=true&orderBy=startTime&maxResults=250" +
-                      $"&timeMin={Uri.EscapeDataString(fromUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"))}&timeMax={Uri.EscapeDataString(untilUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"))}" +
+                      $"&timeMin={Uri.EscapeDataString(fromUtc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture))}&timeMax={Uri.EscapeDataString(untilUtc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture))}" +
                       (pageToken != null ? "&pageToken=" + Uri.EscapeDataString(pageToken) : "");
             using var doc = await GetJsonAsync(url, token, ct);
             foreach (var e in Items(doc.RootElement))

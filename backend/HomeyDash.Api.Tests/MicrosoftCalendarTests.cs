@@ -52,6 +52,32 @@ public class MicrosoftCalendarTests
         Assert.Equal("2026-12-08", e.End);
     }
 
+    [Fact]
+    public void All_day_event_ignores_shifted_offset()
+    {
+        var e = Parse("""{"subject":"Vrij","isAllDay":true,"start":{"dateTime":"2026-12-07T00:00:00.0000000","timeZone":"UTC"},"end":{"dateTime":"2026-12-08T00:00:00.0000000","timeZone":"UTC"}}""")!;
+        Assert.Equal("2026-12-07", e.Start);
+        Assert.Equal("2026-12-08", e.End);
+    }
+
+    [Fact]
+    public void New_calendars_of_a_work_account_start_busy()
+    {
+        var r = MicrosoftCalendarClient.Merge([], [(new MicrosoftCalendarEntry { Id = "a" }, true), (new MicrosoftCalendarEntry { Id = "b" }, false)], firstTime: true, work: true);
+        Assert.All(r, c => Assert.Equal(CalendarDisplay.Busy, c.Display));
+        Assert.True(r[0].Enabled);
+        Assert.False(r[1].Enabled);
+    }
+
+    [Fact]
+    public void Existing_choice_is_kept_on_refresh()
+    {
+        var current = new List<MicrosoftCalendarEntry> { new() { Id = "a", Display = CalendarDisplay.Full, Enabled = false } };
+        var r = MicrosoftCalendarClient.Merge(current, [(new MicrosoftCalendarEntry { Id = "a" }, true)], firstTime: false, work: true);
+        Assert.Equal(CalendarDisplay.Full, r[0].Display);
+        Assert.False(r[0].Enabled);
+    }
+
     private const string Times = "\"start\":{\"dateTime\":\"2026-12-07T08:00:00\",\"timeZone\":\"UTC\"},\"end\":{\"dateTime\":\"2026-12-07T09:00:00\",\"timeZone\":\"UTC\"}";
 
     [Theory, InlineData("private"), InlineData("confidential")]

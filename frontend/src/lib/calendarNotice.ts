@@ -5,7 +5,7 @@ export interface CalendarNotice { connected: string | null; error: string | null
 /** Reads the result of an OAuth redirect (`?provider=…&connected=…|error=…`) from the query string. */
 export function parseCalendarNotice(params: URLSearchParams): CalendarNotice {
   const p = params.get('provider')
-  return { connected: params.get('connected'), error: params.get('error'), provider: p && PROVIDER_NAMES[p] ? PROVIDER_NAMES[p] : null }
+  return { connected: params.get('connected'), error: params.get('error'), provider: p && Object.hasOwn(PROVIDER_NAMES, p) ? PROVIDER_NAMES[p] : null }
 }
 
 export function noticeText(n: CalendarNotice): { ok?: string; error?: string } {

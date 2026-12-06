@@ -15,6 +15,9 @@ describe('calendar notice', () => {
     expect(noticeText(parseCalendarNotice(new URLSearchParams('connected=x@y.nl'))).ok).toContain('x@y.nl is verbonden.')
     expect(parseCalendarNotice(new URLSearchParams('provider=evil&connected=x')).provider).toBeNull()
   })
+  it('ignores Object.prototype keys as provider', () => {
+    expect(parseCalendarNotice(new URLSearchParams('provider=constructor&connected=x')).provider).toBeNull()
+  })
   it('is empty without params', () => {
     expect(noticeText(parseCalendarNotice(new URLSearchParams('')))).toEqual({ ok: undefined, error: undefined })
   })

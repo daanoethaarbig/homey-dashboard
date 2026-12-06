@@ -352,7 +352,7 @@ button.switch { border: 0; cursor: pointer; flex: none; }
 .field-row { display: flex; gap: 12px; flex-wrap: wrap; }
 .field-row > .field { flex: 1; min-width: 120px; }
 .row-edit { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; flex-wrap: wrap; }
-.row-edit input:not([type=color]) {
+.row-edit input:not([type=color]):not([type=checkbox]) {
   background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; min-height: 40px; min-width: 0; flex: 1;
 }
 .row-edit__wide { flex: 3 !important; min-width: 180px !important; }
