@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HomeyDash.Api.Settings;
+using static HomeyDash.Api.Info.OAuthTokens;
 using Microsoft.Extensions.Options;
 
 namespace HomeyDash.Api.Info;
@@ -47,44 +48,7 @@ public class MicrosoftCalendarEntry
 }
 
 /// <summary>Connected Microsoft accounts and their refresh tokens, in data/microsoft.json.</summary>
-public class MicrosoftStore
-{
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly string _path;
-    private readonly Lock _lock = new();
-    private MicrosoftData? _cached;
-
-    public MicrosoftStore(string dataDirectory)
-    {
-        Directory.CreateDirectory(dataDirectory);
-        _path = Path.Combine(dataDirectory, "microsoft.json");
-    }
-
-    public MicrosoftData Get()
-    {
-        lock (_lock)
-        {
-            if (_cached != null) return _cached;
-            try { _cached = File.Exists(_path) ? JsonSerializer.Deserialize<MicrosoftData>(File.ReadAllText(_path), Json) : null; }
-            catch (JsonException) { _cached = null; }
-            return _cached ??= new MicrosoftData();
-        }
-    }
-
-    /// <summary>Changes a copy and saves it, so readers never see a half-changed list.</summary>
-    public MicrosoftData Update(Action<MicrosoftData> change)
-    {
-        lock (_lock)
-        {
-            var copy = JsonSerializer.Deserialize<MicrosoftData>(JsonSerializer.Serialize(Get(), Json), Json)!;
-            change(copy);
-            var tmp = _path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(copy, Json));
-            File.Move(tmp, _path, overwrite: true);
-            return _cached = copy;
-        }
-    }
-}
+public class MicrosoftStore(string dataDirectory) : JsonFileStore<MicrosoftData>(dataDirectory, "microsoft.json");
 
 public class MicrosoftException(string message, bool invalidGrant = false) : Exception(message)
 {
@@ -426,21 +390,4 @@ public class MicrosoftCalendarClient(HttpClient http, MicrosoftStore store, IOpt
 
     private static IEnumerable<JsonElement> Items(JsonElement root) =>
         root.TryGetProperty("value", out var items) && items.ValueKind == JsonValueKind.Array ? items.EnumerateArray() : [];
-
-    private static string? Str(JsonElement e, string name) =>
-        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-
-    private static string? TryRead(string json, string name)
-    {
-        try { using var d = JsonDocument.Parse(json); return Str(d.RootElement, name); }
-        catch (JsonException) { return null; }
-    }
-
-    private class TokenResponse
-    {
-        [JsonPropertyName("access_token")] public string AccessToken { get; set; } = "";
-        [JsonPropertyName("expires_in")] public int ExpiresIn { get; set; } = 3600;
-        [JsonPropertyName("refresh_token")] public string? RefreshToken { get; set; }
-        [JsonPropertyName("id_token")] public string? IdToken { get; set; }
-    }
 }

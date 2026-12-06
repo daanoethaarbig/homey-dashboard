@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HomeyDash.Api.Settings;
+using static HomeyDash.Api.Info.OAuthTokens;
 using Microsoft.Extensions.Options;
 
 namespace HomeyDash.Api.Info;
@@ -48,44 +49,7 @@ public class GoogleCalendarEntry
 }
 
 /// <summary>Connected Google accounts and their refresh tokens, in data/google.json (next to settings.json).</summary>
-public class GoogleStore
-{
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly string _path;
-    private readonly Lock _lock = new();
-    private GoogleData? _cached;
-
-    public GoogleStore(string dataDirectory)
-    {
-        Directory.CreateDirectory(dataDirectory);
-        _path = Path.Combine(dataDirectory, "google.json");
-    }
-
-    public GoogleData Get()
-    {
-        lock (_lock)
-        {
-            if (_cached != null) return _cached;
-            try { _cached = File.Exists(_path) ? JsonSerializer.Deserialize<GoogleData>(File.ReadAllText(_path), Json) : null; }
-            catch (JsonException) { _cached = null; }
-            return _cached ??= new GoogleData();
-        }
-    }
-
-    /// <summary>Changes a copy and saves it, so readers never see a half-changed list.</summary>
-    public GoogleData Update(Action<GoogleData> change)
-    {
-        lock (_lock)
-        {
-            var copy = JsonSerializer.Deserialize<GoogleData>(JsonSerializer.Serialize(Get(), Json), Json)!;
-            change(copy);
-            var tmp = _path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(copy, Json));
-            File.Move(tmp, _path, overwrite: true);
-            return _cached = copy;
-        }
-    }
-}
+public class GoogleStore(string dataDirectory) : JsonFileStore<GoogleData>(dataDirectory, "google.json");
 
 public class GoogleException(string message, bool invalidGrant = false) : Exception(message)
 {
@@ -418,24 +382,5 @@ public class GoogleCalendarClient(HttpClient http, GoogleStore store, IOptions<G
 
     private static IEnumerable<JsonElement> Items(JsonElement root) =>
         root.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array ? items.EnumerateArray() : [];
-
-    private static string? Str(JsonElement e, string name) =>
-        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-
-    private static string? TryRead(string json, string name)
-    {
-        try { using var d = JsonDocument.Parse(json); return Str(d.RootElement, name); }
-        catch (JsonException) { return null; }
-    }
-
     public static bool IsColor(string? s) => s is { Length: 7 } && s[0] == '#' && s.Skip(1).All(Uri.IsHexDigit);
-
-    private class TokenResponse
-    {
-        [JsonPropertyName("access_token")] public string AccessToken { get; set; } = "";
-        [JsonPropertyName("expires_in")] public int ExpiresIn { get; set; } = 3600;
-        [JsonPropertyName("refresh_token")] public string? RefreshToken { get; set; }
-        [JsonPropertyName("id_token")] public string? IdToken { get; set; }
-        [JsonPropertyName("scope")] public string? Scope { get; set; }
-    }
 }
