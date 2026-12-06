@@ -1,13 +1,14 @@
 using HomeyDash.Api.Homey;
 using HomeyDash.Api.Info;
 using HomeyDash.Api.Security;
+using HomeyDash.Api.Settings;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 
 namespace HomeyDash.Api.Controllers;
 
-public record GoogleCalendarView(string Id, string Name, string Color, bool Enabled);
-public record GoogleAccountView(string Email, List<GoogleCalendarView> Calendars);
+public record GoogleCalendarView(string Id, string Name, string Color, bool Enabled, CalendarDisplay Display);
+public record GoogleAccountView(string Email, bool Work, bool LoginLost, List<GoogleCalendarView> Calendars);
 public record GoogleStatus(bool Configured, string RedirectUri, bool FixedRedirectUri, List<GoogleAccountView> Accounts);
 public record GoogleConnectRequest(string Origin, string? LoginHint);
 
@@ -17,7 +18,7 @@ public class GoogleController(GoogleCalendarClient google, GoogleStore store, IH
 {
     /// <summary>Public: does any connected Google calendar take part? (Widgets use this to decide whether to load the agenda.)</summary>
     [HttpGet("connected")]
-    public object Connected() => new { connected = google.Options.Configured && store.Get().Accounts.Any(a => a.Calendars.Any(c => c.Enabled)) };
+    public object Connected() => new { connected = google.Options.Configured && store.Get().Accounts.Any(a => !a.LoginLost && a.Calendars.Any(c => c.Enabled)) };
 
     [HttpGet("status"), RequireEditorPin]
     public GoogleStatus Status([FromQuery] string? origin)
@@ -26,8 +27,8 @@ public class GoogleController(GoogleCalendarClient google, GoogleStore store, IH
         return new GoogleStatus(o.Configured,
             google.RedirectUriFor(ValidOrigin(origin) ?? $"{Request.Scheme}://{Request.Host}"),
             !string.IsNullOrWhiteSpace(o.RedirectUri),
-            store.Get().Accounts.Select(a => new GoogleAccountView(a.Email,
-                a.Calendars.Select(c => new GoogleCalendarView(c.Id, c.Name, c.Color, c.Enabled)).ToList())).ToList());
+            store.Get().Accounts.Select(a => new GoogleAccountView(a.Email, a.Work, a.LoginLost,
+                a.Calendars.Select(c => new GoogleCalendarView(c.Id, c.Name, c.Color, c.Enabled, c.Display)).ToList())).ToList());
     }
 
     /// <summary>Returns the Google login URL; the browser goes there itself.</summary>
@@ -68,7 +69,7 @@ public class GoogleController(GoogleCalendarClient google, GoogleStore store, IH
     [HttpPut("accounts/{email}/calendars"), RequireEditorPin]
     public async Task<IActionResult> SaveCalendars(string email, List<GoogleCalendarView> calendars, CancellationToken ct)
     {
-        try { google.SaveCalendarChoices(email, calendars.Select(c => new GoogleCalendarEntry { Id = c.Id, Name = c.Name, Color = c.Color, Enabled = c.Enabled }).ToList()); }
+        try { google.SaveCalendarChoices(email, calendars.Select(c => new GoogleCalendarEntry { Id = c.Id, Name = c.Name, Color = c.Color, Enabled = c.Enabled, Display = c.Display }).ToList()); }
         catch (GoogleException ex) { return NotFound(ex.Message); }
         await hub.Clients.All.SendAsync("SettingsChanged", ct);
         return NoContent();

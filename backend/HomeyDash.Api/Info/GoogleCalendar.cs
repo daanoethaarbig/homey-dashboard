@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using HomeyDash.Api.Settings;
 using Microsoft.Extensions.Options;
 
 namespace HomeyDash.Api.Info;
@@ -30,6 +31,10 @@ public class GoogleAccount
     public string Email { get; set; } = "";
     /// <summary>Secret. Never sent to the browser.</summary>
     public string RefreshToken { get; set; } = "";
+    /// <summary>Google Workspace account (id_token has an "hd" claim): new calendars start as "busy".</summary>
+    public bool Work { get; set; }
+    /// <summary>The refresh token was rejected (invalid_grant); the account must log in again.</summary>
+    public bool LoginLost { get; set; }
     public List<GoogleCalendarEntry> Calendars { get; set; } = [];
 }
 
@@ -39,6 +44,7 @@ public class GoogleCalendarEntry
     public string Name { get; set; } = "";
     public string Color { get; set; } = "#4f8cff";
     public bool Enabled { get; set; }
+    public CalendarDisplay Display { get; set; } = CalendarDisplay.Full;
 }
 
 /// <summary>Connected Google accounts and their refresh tokens, in data/google.json (next to settings.json).</summary>
@@ -81,7 +87,10 @@ public class GoogleStore
     }
 }
 
-public class GoogleException(string message) : Exception(message);
+public class GoogleException(string message, bool invalidGrant = false) : Exception(message)
+{
+    public bool InvalidGrant { get; } = invalidGrant;
+}
 
 /// <summary>Google OAuth (authorization code flow, offline access) and the Calendar API, read-only.</summary>
 public class GoogleCalendarClient(HttpClient http, GoogleStore store, IOptions<GoogleOptions> options, ILogger<GoogleCalendarClient> log)
@@ -149,7 +158,14 @@ public class GoogleCalendarClient(HttpClient http, GoogleStore store, IOptions<G
         if (token.Scope is { } scope && !scope.Contains("calendar.readonly"))
             throw new GoogleException("Geen toestemming voor je agenda gegeven. Vink 'Agenda bekijken' aan bij het inloggen.");
 
-        var email = EmailFromIdToken(token.IdToken) ?? throw new GoogleException("Kon het e-mailadres van het account niet lezen.");
+        string? email, hd;
+        using (var idToken = OAuthTokens.IdTokenPayload(token.IdToken))
+        {
+            email = idToken == null ? null : Str(idToken.RootElement, "email");
+            hd = idToken == null ? null : Str(idToken.RootElement, "hd");
+        }
+        if (email == null) throw new GoogleException("Kon het e-mailadres van het account niet lezen.");
+        var work = !string.IsNullOrWhiteSpace(hd);
         _accessTokens[email] = (token.AccessToken, DateTimeOffset.UtcNow.AddSeconds(token.ExpiresIn - 60));
         var calendars = await FetchCalendarListAsync(token.AccessToken, ct);
 
@@ -158,7 +174,9 @@ public class GoogleCalendarClient(HttpClient http, GoogleStore store, IOptions<G
             var existing = d.Accounts.FirstOrDefault(a => a.Email.Equals(email, StringComparison.OrdinalIgnoreCase));
             var account = existing ?? new GoogleAccount { Email = email };
             account.RefreshToken = token.RefreshToken;
-            account.Calendars = Merge(account.Calendars, calendars, firstTime: existing == null);
+            account.Work = work;
+            account.LoginLost = false;
+            account.Calendars = Merge(account.Calendars, calendars, firstTime: existing == null, work);
             if (existing == null) d.Accounts.Add(account);
         });
         _eventCache.Clear();
@@ -189,7 +207,7 @@ public class GoogleCalendarClient(HttpClient http, GoogleStore store, IOptions<G
         store.Update(d =>
         {
             var a = d.Accounts.First(x => x.Email == account.Email);
-            a.Calendars = Merge(a.Calendars, calendars, firstTime: false);
+            a.Calendars = Merge(a.Calendars, calendars, firstTime: false, a.Work);
         });
     }
 
@@ -204,6 +222,7 @@ public class GoogleCalendarClient(HttpClient http, GoogleStore store, IOptions<G
                 var choice = choices.FirstOrDefault(x => x.Id == c.Id);
                 if (choice == null) continue;
                 c.Enabled = choice.Enabled;
+                c.Display = choice.Display;
                 if (!string.IsNullOrWhiteSpace(choice.Name)) c.Name = choice.Name.Trim();
                 if (IsColor(choice.Color)) c.Color = choice.Color;
             }
@@ -211,10 +230,10 @@ public class GoogleCalendarClient(HttpClient http, GoogleStore store, IOptions<G
         _eventCache.Clear();
     }
 
-    private static List<GoogleCalendarEntry> Merge(List<GoogleCalendarEntry> current, List<(GoogleCalendarEntry Entry, bool Primary)> fromGoogle, bool firstTime) =>
+    public static List<GoogleCalendarEntry> Merge(List<GoogleCalendarEntry> current, List<(GoogleCalendarEntry Entry, bool Primary)> fromGoogle, bool firstTime, bool work) =>
         fromGoogle.Select(g => current.FirstOrDefault(c => c.Id == g.Entry.Id) is { } kept
                 ? kept
-                : new GoogleCalendarEntry { Id = g.Entry.Id, Name = g.Entry.Name, Color = g.Entry.Color, Enabled = firstTime && g.Primary })
+                : new GoogleCalendarEntry { Id = g.Entry.Id, Name = g.Entry.Name, Color = g.Entry.Color, Enabled = firstTime && g.Primary, Display = work ? CalendarDisplay.Busy : CalendarDisplay.Full })
             .ToList();
 
     // ------------------------------------------------------------------ Calendar API
@@ -253,13 +272,14 @@ public class GoogleCalendarClient(HttpClient http, GoogleStore store, IOptions<G
 
         foreach (var account in store.Get().Accounts)
         {
+            if (account.LoginLost) { errors.Add(LoginLostMessage(account.Email)); continue; }
             var enabled = account.Calendars.Where(c => c.Enabled).ToList();
             if (enabled.Count == 0) continue;
             string token;
             try { token = await AccessTokenAsync(account, ct); }
             catch (Exception ex) when (ex is GoogleException or HttpRequestException or TaskCanceledException)
             {
-                errors.Add($"Google ({account.Email}): {ex.Message}");
+                errors.Add(ex is GoogleException { InvalidGrant: true } ? LoginLostMessage(account.Email) : $"Google ({account.Email}): {ex.Message}");
                 continue;
             }
             foreach (var cal in enabled)
@@ -277,7 +297,7 @@ public class GoogleCalendarClient(HttpClient http, GoogleStore store, IOptions<G
 
     private async Task<List<CalendarEventDto>> CalendarEventsAsync(GoogleCalendarEntry cal, string token, DateTime fromUtc, DateTime untilUtc, CancellationToken ct)
     {
-        var key = $"{fromUtc:o}|{untilUtc:o}|{cal.Name}|{cal.Color}";
+        var key = $"{fromUtc:o}|{untilUtc:o}|{cal.Name}|{cal.Color}|{cal.Display}";
         if (_eventCache.TryGetValue(cal.Id, out var c) && c.Key == key && DateTimeOffset.UtcNow - c.At < TimeSpan.FromMinutes(5)) return c.Events;
 
         var result = new List<CalendarEventDto>();
@@ -290,24 +310,35 @@ public class GoogleCalendarClient(HttpClient http, GoogleStore store, IOptions<G
             using var doc = await GetJsonAsync(url, token, ct);
             foreach (var e in Items(doc.RootElement))
             {
-                if (Str(e, "status") == "cancelled") continue;
-                if (IsDeclinedBySelf(e)) continue;
-                if (!e.TryGetProperty("start", out var s) || !e.TryGetProperty("end", out var en)) continue;
-                var allDay = Str(s, "date") != null;
-                string start, end;
-                if (allDay) { start = Str(s, "date")!; end = Str(en, "date") ?? start; }
-                else if (DateTimeOffset.TryParse(Str(s, "dateTime"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var sd) &&
-                         DateTimeOffset.TryParse(Str(en, "dateTime"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var ed))
-                { start = sd.UtcDateTime.ToString("o"); end = ed.UtcDateTime.ToString("o"); }
-                else continue;
-                var title = Str(e, "summary");
-                result.Add(new CalendarEventDto(string.IsNullOrWhiteSpace(title) ? "(geen titel)" : title, start, end, allDay, Str(e, "location"), cal.Name, cal.Color));
+                if (ParseEvent(e, cal) is { } dto) result.Add(dto);
             }
             pageToken = Str(doc.RootElement, "nextPageToken");
         } while (pageToken != null && result.Count < 1000);
 
         _eventCache[cal.Id] = (DateTimeOffset.UtcNow, key, result);
         return result;
+    }
+
+    public static string LoginLostMessage(string email) => $"Google ({email}): opnieuw inloggen bij Instellingen → Agenda's";
+
+    /// <summary>One Google event as a dashboard event; null for cancelled, declined or unreadable ones.
+    /// Only flags Busy; the masking to "Bezet" happens in CalendarEvents.Finish.</summary>
+    public static CalendarEventDto? ParseEvent(JsonElement e, GoogleCalendarEntry cal)
+    {
+        if (Str(e, "status") == "cancelled") return null;
+        if (IsDeclinedBySelf(e)) return null;
+        if (!e.TryGetProperty("start", out var s) || !e.TryGetProperty("end", out var en)) return null;
+        var allDay = Str(s, "date") != null;
+        string start, end;
+        if (allDay) { start = Str(s, "date")!; end = Str(en, "date") ?? start; }
+        else if (DateTimeOffset.TryParse(Str(s, "dateTime"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var sd) &&
+                 DateTimeOffset.TryParse(Str(en, "dateTime"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var ed))
+        { start = sd.UtcDateTime.ToString("o"); end = ed.UtcDateTime.ToString("o"); }
+        else return null;
+        var title = Str(e, "summary");
+        var priv = Str(e, "visibility") is "private" or "confidential";
+        return new CalendarEventDto(string.IsNullOrWhiteSpace(title) ? "(geen titel)" : title, start, end, allDay, Str(e, "location"),
+            cal.Name, cal.Color, CalendarEvents.IsBusy(cal.Display, priv));
     }
 
     private static bool IsDeclinedBySelf(JsonElement e) =>
@@ -322,13 +353,27 @@ public class GoogleCalendarClient(HttpClient http, GoogleStore store, IOptions<G
     private async Task<string> AccessTokenAsync(GoogleAccount account, CancellationToken ct)
     {
         if (_accessTokens.TryGetValue(account.Email, out var t) && t.Expires > DateTimeOffset.UtcNow) return t.Token;
-        var token = await PostTokenAsync(new()
+        TokenResponse token;
+        try
         {
-            ["client_id"] = Options.ClientId,
-            ["client_secret"] = Options.ClientSecret,
-            ["refresh_token"] = account.RefreshToken,
-            ["grant_type"] = "refresh_token",
-        }, ct);
+            token = await PostTokenAsync(new()
+            {
+                ["client_id"] = Options.ClientId,
+                ["client_secret"] = Options.ClientSecret,
+                ["refresh_token"] = account.RefreshToken,
+                ["grant_type"] = "refresh_token",
+            }, ct);
+        }
+        catch (GoogleException ex) when (ex.InvalidGrant)
+        {
+            store.Update(d =>
+            {
+                if (d.Accounts.FirstOrDefault(a => a.Email.Equals(account.Email, StringComparison.OrdinalIgnoreCase)) is { } a) a.LoginLost = true;
+            });
+            _accessTokens.TryRemove(account.Email, out _);
+            _eventCache.Clear();
+            throw new GoogleException(LoginLostMessage(account.Email), invalidGrant: true);
+        }
         _accessTokens[account.Email] = (token.AccessToken, DateTimeOffset.UtcNow.AddSeconds(token.ExpiresIn - 60));
         return token.AccessToken;
     }
@@ -346,7 +391,7 @@ public class GoogleCalendarClient(HttpClient http, GoogleStore store, IOptions<G
                 "invalid_client" or "unauthorized_client" => "Client-ID of client-secret klopt niet.",
                 "redirect_uri_mismatch" => "De redirect-URI staat niet in Google Cloud.",
                 _ => $"Google weigerde ({(int)res.StatusCode}): {TryRead(body, "error_description") ?? err ?? body}",
-            });
+            }, invalidGrant: err == "invalid_grant");
         }
         return JsonSerializer.Deserialize<TokenResponse>(body) ?? throw new GoogleException("Leeg antwoord van Google");
     }
@@ -369,21 +414,6 @@ public class GoogleCalendarClient(HttpClient http, GoogleStore store, IOptions<G
             throw new GoogleException($"Google Agenda ({(int)res.StatusCode}): {message ?? res.ReasonPhrase}");
         }
         return JsonDocument.Parse(body);
-    }
-
-    /// <summary>The id_token comes straight from Google's token endpoint over TLS, so only its payload is read.</summary>
-    private static string? EmailFromIdToken(string? idToken)
-    {
-        var parts = idToken?.Split('.');
-        if (parts is not { Length: 3 }) return null;
-        try
-        {
-            var payload = parts[1].Replace('-', '+').Replace('_', '/');
-            payload = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
-            using var doc = JsonDocument.Parse(Convert.FromBase64String(payload));
-            return Str(doc.RootElement, "email");
-        }
-        catch (Exception ex) when (ex is FormatException or JsonException) { return null; }
     }
 
     private static IEnumerable<JsonElement> Items(JsonElement root) =>
