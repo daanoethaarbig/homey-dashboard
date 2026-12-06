@@ -25,7 +25,7 @@ public class GoogleController(GoogleCalendarClient google, GoogleStore store, IH
     {
         var o = google.Options;
         return new GoogleStatus(o.Configured,
-            google.RedirectUriFor(ValidOrigin(origin) ?? $"{Request.Scheme}://{Request.Host}"),
+            google.RedirectUriFor(OAuthOrigin.Valid(origin) ?? $"{Request.Scheme}://{Request.Host}"),
             !string.IsNullOrWhiteSpace(o.RedirectUri),
             store.Get().Accounts.Select(a => new GoogleAccountView(a.Email, a.Work, a.LoginLost,
                 a.Calendars.Select(c => new GoogleCalendarView(c.Id, c.Name, c.Color, c.Enabled, c.Display)).ToList())).ToList());
@@ -36,7 +36,7 @@ public class GoogleController(GoogleCalendarClient google, GoogleStore store, IH
     public ActionResult<object> Connect(GoogleConnectRequest req)
     {
         if (!google.Options.Configured) return BadRequest("Google:ClientId en Google:ClientSecret zijn niet ingesteld.");
-        var origin = ValidOrigin(req.Origin);
+        var origin = OAuthOrigin.Valid(req.Origin);
         if (origin == null) return BadRequest("Ongeldige origin");
         return new { url = google.StartLogin(origin, req.LoginHint) };
     }
@@ -45,24 +45,24 @@ public class GoogleController(GoogleCalendarClient google, GoogleStore store, IH
     [HttpGet("callback")]
     public async Task<IActionResult> Callback([FromQuery] string? code, [FromQuery] string? state, [FromQuery] string? error, CancellationToken ct)
     {
-        const string page = "/instellingen/google-agenda";
+        const string page = "/instellingen/agendas";
         if (string.IsNullOrEmpty(state)) return BadRequest("state ontbreekt");
         var back = (google.OriginFor(state) ?? "") + page; // same address the login started from
         if (!string.IsNullOrEmpty(error) || string.IsNullOrEmpty(code))
         {
             var msg = error == "access_denied" ? "Inloggen geannuleerd." : $"Google: {error ?? "geen code ontvangen"}";
-            return Redirect($"{back}?error={Uri.EscapeDataString(msg)}");
+            return Redirect($"{back}?provider=google&error={Uri.EscapeDataString(msg)}");
         }
         try
         {
             var (_, email) = await google.CompleteLoginAsync(state, code, ct);
             await hub.Clients.All.SendAsync("SettingsChanged", ct);
-            return Redirect($"{back}?connected={Uri.EscapeDataString(email)}");
+            return Redirect($"{back}?provider=google&connected={Uri.EscapeDataString(email)}");
         }
         catch (Exception ex) when (ex is GoogleException or HttpRequestException or TaskCanceledException)
         {
             log.LogWarning("Google login failed: {Message}", ex.Message);
-            return Redirect($"{back}?error={Uri.EscapeDataString(ex.Message)}");
+            return Redirect($"{back}?provider=google&error={Uri.EscapeDataString(ex.Message)}");
         }
     }
 
@@ -90,9 +90,13 @@ public class GoogleController(GoogleCalendarClient google, GoogleStore store, IH
         await hub.Clients.All.SendAsync("SettingsChanged", ct);
         return NoContent();
     }
+}
 
+/// <summary>Shared by the OAuth controllers.</summary>
+internal static class OAuthOrigin
+{
     /// <summary>Only "scheme://host[:port]", nothing else, so it cannot smuggle a path or a different redirect.</summary>
-    private static string? ValidOrigin(string? origin) =>
+    internal static string? Valid(string? origin) =>
         Uri.TryCreate(origin, UriKind.Absolute, out var u) && (u.Scheme == "http" || u.Scheme == "https") &&
         u.AbsolutePath == "/" && string.IsNullOrEmpty(u.Query) && string.IsNullOrEmpty(u.UserInfo)
             ? u.GetLeftPart(UriPartial.Authority)

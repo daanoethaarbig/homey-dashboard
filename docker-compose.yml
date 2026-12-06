@@ -14,6 +14,9 @@ services:
       Google__ClientId: ${GOOGLE_CLIENT_ID:-}      # Google Agenda via OAuth (optional), see README
       Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
       Google__RedirectUri: ${GOOGLE_REDIRECT_URI:-}  # empty = <address you open the dashboard on>/api/google/callback
+      Microsoft__ClientId: ${MICROSOFT_CLIENT_ID:-}      # Outlook-agenda via OAuth (optional), see README
+      Microsoft__ClientSecret: ${MICROSOFT_CLIENT_SECRET:-}
+      Microsoft__RedirectUri: ${MICROSOFT_REDIRECT_URI:-}  # empty = <address you open the dashboard on>/api/microsoft/callback
       Spotify__ClientId: ${SPOTIFY_CLIENT_ID:-}    # Spotify (optional), page: /instellingen/spotify
       Spotify__ClientSecret: ${SPOTIFY_CLIENT_SECRET:-}
       Spotify__RedirectUri: ${SPOTIFY_REDIRECT_URI:-}  # empty = http://127.0.0.1:80/api/spotify/callback

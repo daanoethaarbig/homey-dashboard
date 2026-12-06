@@ -10,7 +10,7 @@ public record CalendarEventDto(string Title, string Start, string End, bool AllD
 public record CalendarDto(List<CalendarEventDto> Events, List<string> Errors);
 
 /// <summary>Reads private iCal links (e.g. Google Calendar "secret address in iCal format"). Cached 5 minutes per link.</summary>
-public class CalendarService(IcalLoader ical, SettingsStore settings, GoogleCalendarClient google, ILogger<CalendarService> log)
+public class CalendarService(IcalLoader ical, SettingsStore settings, GoogleCalendarClient google, MicrosoftCalendarClient microsoft, ILogger<CalendarService> log)
 {
 
     public async Task<CalendarDto> GetAsync(int days, CancellationToken ct)
@@ -39,6 +39,11 @@ public class CalendarService(IcalLoader ical, SettingsStore settings, GoogleCale
         var (googleEvents, googleErrors) = await google.GetEventsAsync(from.AsUtc, until.AsUtc, ct);
         events.AddRange(googleEvents);
         errors.AddRange(googleErrors);
+
+        // Outlook accounts after Google: this order decides who wins when duplicates are merged.
+        var (microsoftEvents, microsoftErrors) = await microsoft.GetEventsAsync(from.AsUtc, until.AsUtc, ct);
+        events.AddRange(microsoftEvents);
+        errors.AddRange(microsoftErrors);
 
         return new CalendarDto(CalendarEvents.Finish(events), errors);
     }

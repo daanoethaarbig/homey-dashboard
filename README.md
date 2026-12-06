@@ -85,8 +85,9 @@ Migraties worden bij het opstarten automatisch toegepast.
 | GET | `/api/rain` | Buienradar: regen komende 2 uur per 5 minuten voor de weerlocatie (5 min cache, 204 zonder locatie) |
 | GET | `/api/energy-prices` | Stroomprijs per uur vandaag en morgen via EnergyZero, incl. btw + opslag uit Instellingen (30 min cache) |
 | GET | `/api/waste?days=14` | Ophaaldagen uit de afvalkalender (iCal), `[{ date, type }]`; 204 zonder link |
-| GET | `/api/calendar?days=7` | Afspraken uit de iCal-links en verbonden Google-agenda's (5 min cache) |
-| GET | `/api/google/status` · POST `/api/google/connect` · GET `/api/google/callback` | Google Agenda koppelen (OAuth); pagina: `/instellingen/google-agenda` |
+| GET | `/api/calendar?days=7` | Afspraken uit de iCal-links en verbonden Google- en Outlook-agenda's (5 min cache) |
+| GET | `/api/google/status` · POST `/api/google/connect` · GET `/api/google/callback` | Google Agenda koppelen (OAuth); pagina: `/instellingen/agendas` |
+| GET | `/api/microsoft/status` · POST `/api/microsoft/connect` · GET `/api/microsoft/callback` | Outlook-agenda koppelen (OAuth); pagina: `/instellingen/agendas` |
 | GET | `/api/spotify/status` · POST `/api/spotify/connect` · GET `/api/spotify/callback` · POST `/api/spotify/complete` · DELETE `/api/spotify/account` | Spotify koppelen (OAuth, pincode); pagina: `/instellingen/spotify` |
 | GET | `/api/spotify/devices`, `/player`, `/playlists`, `/search?q=` | Spotify Connect-speakers, wat er speelt, je playlists, zoeken |
 | PUT / POST | `/api/spotify/play` `{ deviceId?, contextUri?, trackUri? }`, `/pause`, `/next`, `/previous`, `/volume` `{ percent, deviceId? }`, `/transfer` `{ deviceId, play }` | Afspelen en bedienen (Premium nodig; zonder pincode, net als apparaten) |
@@ -192,6 +193,16 @@ Alleen wandschermen krijgen:
 Timers en wekkers werken op elk scherm, ook zonder het vinkje. Geluid mag pas na de eerste aanraking van het scherm; dat is een browserregel. Op een kiosk-tablet gebeurt dat vanzelf.
 
 **Agenda**: elke iCal-link werkt. Bij Google Agenda vind je die onder Instellingen → je agenda → *Geheim adres in iCal-indeling*. Die links zijn geheim: de API geeft ze alleen terug met de editor-pincode, en een export zonder pincode laat ze leeg.
+
+**Outlook-agenda koppelen** (optioneel, voor Outlook.com, Microsoft 365 en werk- of schoolaccounts):
+
+1. Registreer een app in [Microsoft Entra ID](https://entra.microsoft.com) (App-registraties, Nieuwe registratie). Kies bij ondersteunde accounttypen *Accounts in any organizational directory and personal Microsoft accounts*.
+2. Voeg het platform **Web** toe met als redirect-URI `https://<jouw-dashboard>/api/microsoft/callback`.
+3. Geef bij API-machtigingen de *delegated permission* `Calendars.Read` (Microsoft Graph).
+4. Maak onder Certificaten en geheimen een client secret aan.
+5. Zet `MICROSOFT_CLIENT_ID` en `MICROSOFT_CLIENT_SECRET` in `.env` (en `MICROSOFT_REDIRECT_URI` als het dashboard achter een proxy of domein staat) en start opnieuw. Koppel daarna het account bij Instellingen → Agenda's.
+
+Microsoft accepteert alleen een `https`-redirect-URI, of `http` op `localhost`. Open het dashboard dus via https (of via `localhost`); een adres als `http://192.168.1.20` werkt niet. Staat een werkaccount de koppeling niet toe, vraag dan je IT-beheerder om toestemming, of publiceer de agenda als iCal-link: Outlook → Instellingen → Agenda → Gedeelde agenda's → Een agenda publiceren → ICS-link, en voeg die toe als gewone iCal-link.
 
 **Weer**: Open-Meteo, gratis en zonder sleutel. De backend moet daarvoor naar `api.open-meteo.com` en `geocoding-api.open-meteo.com` kunnen.
 

@@ -69,6 +69,11 @@ builder.Services.AddSingleton(new GoogleStore(dataDir));
 builder.Services.AddHttpClient<GoogleCalendarClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddSingleton<GoogleCalendarClient>(sp => ActivatorUtilities.CreateInstance<GoogleCalendarClient>(sp,
     sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(GoogleCalendarClient))));
+builder.Services.Configure<MicrosoftOptions>(builder.Configuration.GetSection("Microsoft"));
+builder.Services.AddSingleton(new MicrosoftStore(dataDir));
+builder.Services.AddHttpClient<MicrosoftCalendarClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddSingleton<MicrosoftCalendarClient>(sp => ActivatorUtilities.CreateInstance<MicrosoftCalendarClient>(sp,
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(MicrosoftCalendarClient))));
 builder.Services.AddSingleton<IcalLoader>(sp => ActivatorUtilities.CreateInstance<IcalLoader>(sp,
     sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IcalLoader))));
 builder.Services.AddSingleton<CalendarService>();
