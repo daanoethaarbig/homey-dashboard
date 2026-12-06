@@ -35,28 +35,108 @@ const devices = {
     windowcoverings_set: cap('windowcoverings_set', 'Positie', 'number', 1, { setable: true, min: 0, max: 1, step: 0.01 }) } },
   'bell-1': { id: 'bell-1', name: 'Deurbel', class: 'doorbell', zone: 'z2', available: true, capabilitiesObj: {
     alarm_generic: cap('alarm_generic', 'Aangebeld', 'boolean', false) } },
+
+  'remote-1': { id: 'remote-1', name: 'Afstandsbediening', class: 'remote', zone: 'z1', available: true, capabilitiesObj: {
+    measure_battery: cap('measure_battery', 'Batterij', 'number', 8, { units: '%', decimals: 0 }) } },
+  'lamp-off': { id: 'lamp-off', name: 'Lamp schuur (offline)', class: 'light', zone: 'z2', available: false, capabilitiesObj: {
+    onoff: cap('onoff', 'Aan/uit', 'boolean', true, { setable: true }) } },
+
+  // Keuken
+  'lamp-3': { id: 'lamp-3', name: 'Keuken spots', class: 'light', zone: 'z3', available: true, capabilitiesObj: {
+    onoff: cap('onoff', 'Aan/uit', 'boolean', true, { setable: true }),
+    dim: cap('dim', 'Dimniveau', 'number', 0.7, { setable: true, min: 0, max: 1, step: 0.01 }) } },
+  'plug-2': { id: 'plug-2', name: 'Koffiezetapparaat', class: 'socket', zone: 'z3', available: true, capabilitiesObj: {
+    onoff: cap('onoff', 'Aan/uit', 'boolean', false, { setable: true }),
+    measure_power: cap('measure_power', 'Vermogen', 'number', 0, { units: 'W', decimals: 0 }) } },
+  'climate-1': { id: 'climate-1', name: 'Klimaatsensor keuken', class: 'sensor', zone: 'z3', available: true, capabilitiesObj: {
+    measure_temperature: cap('measure_temperature', 'Temperatuur', 'number', 21.2, { units: '°C', decimals: 1 }),
+    measure_humidity: cap('measure_humidity', 'Luchtvochtigheid', 'number', 58, { units: '%', decimals: 0 }) } },
+
+  // Slaapkamer
+  'lamp-4': { id: 'lamp-4', name: 'Bedlamp', class: 'light', zone: 'z4', available: true, capabilitiesObj: {
+    onoff: cap('onoff', 'Aan/uit', 'boolean', false, { setable: true }),
+    dim: cap('dim', 'Dimniveau', 'number', 0.3, { setable: true, min: 0, max: 1, step: 0.01 }) } },
+  'lamp-5': { id: 'lamp-5', name: 'Plafondlamp slaapkamer', class: 'light', zone: 'z4', available: true, capabilitiesObj: {
+    onoff: cap('onoff', 'Aan/uit', 'boolean', false, { setable: true }) } },
+  'cover-2': { id: 'cover-2', name: 'Rolluik slaapkamer', class: 'windowcoverings', zone: 'z4', available: true, capabilitiesObj: {
+    windowcoverings_state: cap('windowcoverings_state', 'Status', 'enum', 'idle', { setable: true }),
+    windowcoverings_set: cap('windowcoverings_set', 'Positie', 'number', 0, { setable: true, min: 0, max: 1, step: 0.01 }) } },
+  'thermo-2': { id: 'thermo-2', name: 'Thermostaat slaapkamer', class: 'thermostat', zone: 'z4', available: true, capabilitiesObj: {
+    target_temperature: cap('target_temperature', 'Doeltemperatuur', 'number', 17, { setable: true, min: 5, max: 30, step: 0.5, units: '°C' }),
+    measure_temperature: cap('measure_temperature', 'Temperatuur', 'number', 17.8, { units: '°C', decimals: 1 }) } },
+
+  // Tuin
+  'lamp-6': { id: 'lamp-6', name: 'Tuinverlichting', class: 'light', zone: 'z5', available: true, capabilitiesObj: {
+    onoff: cap('onoff', 'Aan/uit', 'boolean', false, { setable: true }) } },
+  'motion-1': { id: 'motion-1', name: 'Beweging tuin', class: 'sensor', zone: 'z5', available: true, capabilitiesObj: {
+    alarm_motion: cap('alarm_motion', 'Beweging', 'boolean', false),
+    measure_battery: cap('measure_battery', 'Batterij', 'number', 76, { units: '%', decimals: 0 }) } },
+
+  // Vakantiehuis
+  'vh-lamp-1': { id: 'vh-lamp-1', name: 'Vakantiehuis woonkamer', class: 'light', zone: 'z6', available: true, capabilitiesObj: {
+    onoff: cap('onoff', 'Aan/uit', 'boolean', false, { setable: true }),
+    dim: cap('dim', 'Dimniveau', 'number', 0.6, { setable: true, min: 0, max: 1, step: 0.01 }) } },
+  'vh-thermo': { id: 'vh-thermo', name: 'Vakantiehuis thermostaat', class: 'thermostat', zone: 'z6', available: true, capabilitiesObj: {
+    target_temperature: cap('target_temperature', 'Doeltemperatuur', 'number', 12, { setable: true, min: 5, max: 30, step: 0.5, units: '°C' }),
+    measure_temperature: cap('measure_temperature', 'Temperatuur', 'number', 11.6, { units: '°C', decimals: 1 }) } },
+  'vh-boiler': { id: 'vh-boiler', name: 'Vakantiehuis boiler', class: 'socket', zone: 'z6', available: true, capabilitiesObj: {
+    onoff: cap('onoff', 'Aan/uit', 'boolean', false, { setable: true }) } },
+  'vh-door': { id: 'vh-door', name: 'Vakantiehuis voordeur', class: 'sensor', zone: 'z6', available: true, capabilitiesObj: {
+    alarm_contact: cap('alarm_contact', 'Contact', 'boolean', false) } },
+  'vh-shed': { id: 'vh-shed', name: 'Vakantiehuis schuurlamp', class: 'light', zone: 'z6', available: false, capabilitiesObj: {
+    onoff: cap('onoff', 'Aan/uit', 'boolean', false, { setable: true }) } },
 }
 const variables = {
   v1: { id: 'v1', name: 'Vakantiemodus', type: 'boolean', value: false },
   v2: { id: 'v2', name: 'Thuiswerkdagen', type: 'number', value: 3 },
   v3: { id: 'v3', name: 'Status', type: 'string', value: 'Thuis' },
 }
-const insightLogs = {
-  'homey:device:meter-1:measure_power': { id: 'homey:device:meter-1:measure_power', uri: 'homey:device:meter-1', title: 'Vermogen', ownerName: 'P1 meter', units: 'W', decimals: 0, type: 'number' },
-  'homey:device:thermo-1:measure_temperature': { id: 'measure_temperature', uri: 'homey:device:thermo-1', title: 'Temperatuur', ownerName: 'Thermostaat', units: '°C', decimals: 1, type: 'number' },
-  'homey:device:door-1:alarm_contact': { id: 'alarm_contact', uri: 'homey:device:door-1', title: 'Contact', ownerName: 'Voordeur', type: 'boolean' },
-}
+// Same shape as a real Homey Pro: an array with full ids "<ownerUri>:<capability>".
+const insightLogs = [
+  { id: 'homey:device:meter-1:measure_power', ownerUri: 'homey:device:meter-1', ownerId: 'measure_power', title: 'Vermogen', ownerName: 'P1 meter', units: 'W', decimals: 0, type: 'number' },
+  { id: 'homey:device:thermo-1:measure_temperature', ownerUri: 'homey:device:thermo-1', ownerId: 'measure_temperature', title: 'Temperatuur', ownerName: 'Thermostaat', units: '°C', decimals: 1, type: 'number' },
+  { id: 'homey:device:thermo-2:measure_temperature', ownerUri: 'homey:device:thermo-2', ownerId: 'measure_temperature', title: 'Temperatuur', ownerName: 'Thermostaat slaapkamer', units: '°C', decimals: 1, type: 'number' },
+  { id: 'homey:device:plug-2:measure_power', ownerUri: 'homey:device:plug-2', ownerId: 'measure_power', title: 'Vermogen', ownerName: 'Koffiezetapparaat', units: 'W', decimals: 0, type: 'number' },
+  { id: 'homey:device:door-1:alarm_contact', ownerUri: 'homey:device:door-1', ownerId: 'alarm_contact', title: 'Contact', ownerName: 'Voordeur', type: 'boolean' },
+]
 const notifications = {
   n1: { id: 'n1', excerpt: 'De **wasmachine** is klaar', dateCreated: new Date(Date.now() - 12 * 60_000).toISOString(), ownerName: 'Flow' },
   n2: { id: 'n2', excerpt: 'Batterij van **Voordeur** is bijna leeg', dateCreated: new Date(Date.now() - 5 * 3600_000).toISOString(), ownerName: 'Homey' },
 }
-const zones = { z1: { id: 'z1', name: 'Woonkamer' }, z2: { id: 'z2', name: 'Hal' } }
-const flows = { f1: { id: 'f1', name: 'Goedenacht', enabled: true, triggerable: true } }
-const advflows = { a1: { id: 'a1', name: 'Film kijken', enabled: true, triggerable: true } }
-const moods = { m1: { id: 'm1', name: 'Gezellig', zone: 'z1' } }
+// A tree like a real Homey: Home → floors → rooms (plus an empty zone and a nested one-room zone).
+const zones = {
+  home: { id: 'home', name: 'Home', parent: null, icon: 'home' },
+  bg: { id: 'bg', name: 'Begane grond', parent: 'home', icon: 'floor' },
+  ev: { id: 'ev', name: 'Eerste verdieping', parent: 'home', icon: 'floor' },
+  out: { id: 'out', name: 'Buiten', parent: 'home' },
+  z1: { id: 'z1', name: 'Woonkamer', parent: 'bg' }, z2: { id: 'z2', name: 'Hal', parent: 'bg' }, z3: { id: 'z3', name: 'Keuken', parent: 'bg' },
+  z4: { id: 'z4', name: 'Slaapkamer', parent: 'ev' }, zl: { id: 'zl', name: 'Logeerkamer', parent: 'ev' },
+  z5: { id: 'z5', name: 'Tuin', parent: 'out' },
+  vh: { id: 'vh', name: 'Vakantiehuis', parent: 'home' }, z6: { id: 'z6', name: 'Vakantiehuis', parent: 'vh' },
+}
+const flows = {
+  f1: { id: 'f1', name: 'Goedenacht', enabled: true, triggerable: true },
+  f2: { id: 'f2', name: 'Weg van huis', enabled: true, triggerable: true },
+  f3: { id: 'f3', name: 'Thuiskomen', enabled: true, triggerable: true },
+}
+const advflows = {
+  a1: { id: 'a1', name: 'Film kijken', enabled: true, triggerable: true },
+  a2: { id: 'a2', name: 'Vakantiehuis opwarmen', enabled: true, triggerable: true },
+}
+const moods = {
+  m1: { id: 'm1', name: 'Gezellig', zone: 'z1' }, m2: { id: 'm2', name: 'Ontspannen', zone: 'z1' },
+  m3: { id: 'm3', name: 'Koken', zone: 'z3' }, m4: { id: 'm4', name: 'Slapen', zone: 'z4' },
+  m5: { id: 'm5', name: 'Welkom', zone: 'z6' },
+}
 
 // Simulate a changing power meter
 setInterval(() => { devices['meter-1'].capabilitiesObj.measure_power.value = 300 + Math.round(Math.random() * 300) }, 3000)
+// The coffee machine draws power only while on; the garden sensor sees movement now and then.
+setInterval(() => {
+  const p = devices['plug-2'].capabilitiesObj
+  p.measure_power.value = p.onoff.value ? 1100 + Math.round(Math.random() * 300) : 0
+  devices['motion-1'].capabilitiesObj.alarm_motion.value = Math.random() < 0.15
+}, 4000)
 
 const send = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(body === undefined ? '' : JSON.stringify(body)) }
 
@@ -75,9 +155,12 @@ http.createServer((req, res) => {
     if (req.method === 'GET' && url === '/api/manager/moods/mood') return send(res, 200, moods)
     if (req.method === 'GET' && url === '/api/manager/insights/log') return send(res, 200, insightLogs)
     if (req.method === 'GET' && (m = url.match(/^\/api\/manager\/insights\/log\/([^/]+)\/([^/]+)\/entry$/))) {
+      // Like Homey: the second segment must be the full log id, not just the capability.
+      const uri = decodeURIComponent(m[1]), id = decodeURIComponent(m[2])
+      if (!insightLogs.some((l) => l.ownerUri === uri && l.id === id)) return send(res, 404, { error: `Not Found: LogLocal with ID ${id}` })
       const n = 96, now = Date.now(), step = 15 * 60_000
-      const base = m[2] === 'measure_temperature' ? 19 : 350
-      const amp = m[2] === 'measure_temperature' ? 2 : 250
+      const base = id.endsWith(':measure_temperature') ? 19 : 350
+      const amp = id.endsWith(':measure_temperature') ? 2 : 250
       return send(res, 200, { values: Array.from({ length: n }, (_, i) => ({
         t: new Date(now - (n - 1 - i) * step).toISOString(),
         v: Math.round((base + amp * Math.sin(i / 9) + Math.random() * amp * 0.3) * 10) / 10 })) })

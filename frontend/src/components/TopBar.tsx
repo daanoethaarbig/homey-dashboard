@@ -25,6 +25,7 @@ export function TopBar({ dashboard, pageSlug, editing }: Props) {
 
   return (
     <header className="topbar">
+      {!editing && <Link className="icon-btn" to="/" aria-label="Home" title="Home">🏠</Link>}
       {dashboards.length > 1 ? (
         <select className="topbar__dash" value={dashboard.slug} aria-label="Dashboard"
           onChange={(e) => navigate(`/d/${e.target.value}`)}>

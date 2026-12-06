@@ -57,6 +57,8 @@ dotnet run --urls http://localhost:5080        # Swagger: http://localhost:5080/
 cd frontend && npm install && npm run dev
 ```
 
+Tests: `cd frontend && npm test` (vitest, regels in `src/lib`) en `dotnet test backend/HomeyDash.Api.Tests -c Release` (parsers van Buienradar, EnergyZero en afvalkalender; `-c Release` zodat een draaiende `dotnet watch` niet in de weg zit).
+
 Migratie toevoegen na een modelwijziging: `dotnet tool restore && dotnet ef migrations add <Naam> --project backend/HomeyDash.Api --output-dir Data/Migrations`.
 Migraties worden bij het opstarten automatisch toegepast.
 
@@ -78,12 +80,19 @@ Migraties worden bij het opstarten automatisch toegepast.
 | GET | `/api/homey/insights`, `/api/homey/insights/entries?uri=&id=&resolution=` | Insights-logs (alleen getallen) en meetpunten voor de grafiek |
 | GET | `/api/homey/notifications?take=5` | Homey-meldingen, nieuwste eerst |
 | GET / PUT | `/api/homey/variables[/{id}]` | Logica-variabelen; PUT `{ "value": … }` |
-| GET / PUT | `/api/settings` | Schermsettings (screensaver, nachtmodus, weer, agenda's, pop-up-regels). PUT vraagt de pincode; agenda-links alleen zichtbaar met pincode |
+| GET / PUT | `/api/settings` | Schermsettings (screensaver, nachtmodus, weer, agenda's, pop-up-regels, stroomprijs-opslag, afvalkalender). PUT vraagt de pincode; agenda- en afvallinks alleen zichtbaar met pincode |
 | GET | `/api/weather`, `/api/weather/geocode?q=` | Weer via Open-Meteo (10 min cache), plaats zoeken |
-| GET | `/api/calendar?days=7` | Afspraken uit de iCal-links (5 min cache) |
+| GET | `/api/rain` | Buienradar: regen komende 2 uur per 5 minuten voor de weerlocatie (5 min cache, 204 zonder locatie) |
+| GET | `/api/energy-prices` | Stroomprijs per uur vandaag en morgen via EnergyZero, incl. btw + opslag uit Instellingen (30 min cache) |
+| GET | `/api/waste?days=14` | Ophaaldagen uit de afvalkalender (iCal), `[{ date, type }]`; 204 zonder link |
+| GET | `/api/calendar?days=7` | Afspraken uit de iCal-links en verbonden Google-agenda's (5 min cache) |
+| GET | `/api/google/status` · POST `/api/google/connect` · GET `/api/google/callback` | Google Agenda koppelen (OAuth); pagina: `/instellingen/google-agenda` |
+| GET | `/api/spotify/status` · POST `/api/spotify/connect` · GET `/api/spotify/callback` · POST `/api/spotify/complete` · DELETE `/api/spotify/account` | Spotify koppelen (OAuth, pincode); pagina: `/instellingen/spotify` |
+| GET | `/api/spotify/devices`, `/player`, `/playlists`, `/search?q=` | Spotify Connect-speakers, wat er speelt, je playlists, zoeken |
+| PUT / POST | `/api/spotify/play` `{ deviceId?, contextUri?, trackUri? }`, `/pause`, `/next`, `/previous`, `/volume` `{ percent, deviceId? }`, `/transfer` `{ deviceId, play }` | Afspelen en bedienen (Premium nodig; zonder pincode, net als apparaten) |
 | GET | `/api/photos`, `/api/photos/{naam}` | Foto's voor de fotolijst |
 | POST | `/api/display/popup` | `{ "stream": "voordeur", "seconds": 30, "title": "Deurbel" }`: camera-pop-up op alle wandschermen |
-| WS | `/hubs/homey` | `CapabilitiesChanged(changes[])`, `HomeyStatus(online)`, `SettingsChanged`, `ShowCamera(popup)` |
+| WS | `/hubs/homey` | `CapabilitiesChanged(changes[])`, `HomeyStatus(online)`, `SettingsChanged`, `ShowCamera(popup)`, `SpotifyState(player)` |
 
 Homey-fouten komen terug als **502** met de reden van Homey erin.
 Endpoints die de indeling wijzigen vragen header `X-Editor-Pin` als `Editor:Pin` is ingesteld.
@@ -104,12 +113,16 @@ Endpoints die de indeling wijzigen vragen header `X-Editor-Pin` als `Editor:Pin`
 | Clock | `{ showSeconds? }`: groot vanaf 2 hoog |
 | Weather | `{}`: locatie staat in Instellingen. Uurverwachting vanaf 4×4, dagverwachting vanaf 3 hoog of 5 breed |
 | Calendar | `{ days }`: agenda's staan in Instellingen |
-| Energy | `{ logUri, logId, logTitle, units, resolution }`: één Insights-log als lijngrafiek (bijv. P1-vermogen). `resolution`: `lastHour`, `last6Hours`, `last24Hours`, `today`, `yesterday`, `last7Days`, `thisWeek`, `last31Days` |
+| Energy | `{ series: [{ logUri, logId, title, units? }], resolution }`: 1–4 Insights-logs. Eén lijn = vlakgrafiek met groot getal; meer lijnen = legenda, tweede eenheid op de rechteras (max 2 eenheden). Oude widgets met `{ logUri, logId, logTitle, units }` werken nog als één lijn. `resolution`: `lastHour`, `last6Hours`, `last24Hours`, `today`, `yesterday`, `last7Days`, `thisWeek`, `last31Days` |
 | Notifications | `{ count }` |
-| Media | `{ deviceId }`: `speaker_playing`, `speaker_prev/next`, `volume_set`, `volume_mute`, toont `speaker_track/artist` |
+| Media | `{ deviceId }`: `speaker_playing`, `speaker_prev/next`, `volume_set`, `volume_mute`, toont `speaker_track/artist`. Met `source: "spotify"`: `{ spotifyDeviceId?, spotifyFavorites?: [{ uri, kind, name, subtitle, imageUrl }] }`, zie [Spotify](#spotify) |
 | Cover | `{ deviceId }`: `windowcoverings_state` (omhoog/stop/omlaag) en vanaf 3 hoog een schuif voor `windowcoverings_set` |
 | Slider | `{ deviceId, capability }`: elke instelbare getal-capability (min/max/step van Homey) |
 | Variable | `{ variableId, step? }`: ja/nee = schakelaar, getal = −/+, tekst = tik om te wijzigen |
+| HouseStatus | `{ batteryThreshold? }` (standaard 20): lampen aan (tik = uit), onbereikbare apparaten, bijna lege batterijen, knop "Alle lampen uit". Verborgen apparaten tellen niet mee |
+| Rain | `{}`: Buienradar voor de weerlocatie uit Instellingen |
+| EnergyPrice | `{}`: prijs nu, staafjes per uur (vandaag + morgen), goedkoopste 3 uur achter elkaar |
+| Waste | `{}`: afvalkalender uit Instellingen; vandaag/morgen vallen op |
 | Timer / Alarm | `{}`: bewaard in de browser van dát scherm (localStorage), gaan af met geluid op dat scherm |
 
 Alle types kennen ook `icon` (emoji). Nieuw widgettype: component + editor + regel in `widgets/registry.ts` + naam in `Models/Entities.cs` (`WidgetTypes`). Geen migratie nodig.
@@ -119,7 +132,10 @@ Alle types kennen ook `icon` (emoji). Nieuw widgettype: component + editor + reg
 1. **LXC**: Debian 12/13, 1 core, 512 MB–1 GB RAM, 4 GB disk, `nesting=1` (en `keyctl=1` bij een unprivileged container) voor Docker.
 2. Docker installeren (`curl -fsSL https://get.docker.com | sh`), repo erop zetten.
 3. `cp .env.example .env` en invullen.
-4. `docker compose up -d --build`. Daarna `http://<lxc-ip>:8080`.
+4. `docker compose up -d --build`. Daarna `http://<lxc-ip>` (poort 80; andere poort via `HTTP_PORT` in `.env`).
+   **Vaste naam in plaats van IP**: installeer in de LXC `avahi-daemon` (`apt install -y avahi-daemon`). Het dashboard is dan te bereiken op
+   `http://<hostname-van-de-lxc>.local`, bijv. `http://homey-dashboard.local`, ook als het IP verandert. Geef de LXC in de router toch
+   een vaste DHCP-reservering, zodat het adres nooit dubbel uitgedeeld wordt.
 5. Back-up: de knop "Exporteren (JSON)" in de editor (`GET /api/config/export`). De database staat in het Docker-volume `homeydash-data`.
 
 Niet doorzetten op je router. Voor toegang van buiten: Tailscale/WireGuard.
@@ -141,6 +157,26 @@ de video gaat rechtstreeks van go2rtc naar de browser, niet via de backend. De b
 - WebRTC heeft ook go2rtc's WebRTC-poort nodig (standaard 8555). Werkt dat niet, dan valt go2rtc terug op MSE via de websocket.
 - Elke live tegel is een eigen videostream die de tablet moet decoderen. Op een oudere tablet zijn 2–4 camera's per pagina een redelijke grens.
 - Niet getest tegen een echte go2rtc. Wel bekend: `/api/streams`, `/api/frame.jpeg?src=` en `/stream.html?src=&mode=`.
+
+## Spotify
+
+Speel muziek af op elke **Spotify Connect**-speaker in huis (Sonos, Google/Chromecast, receivers, de pc), ook als die niet in Homey zit. Afspelen en bedienen vraagt **Spotify Premium**.
+
+1. Maak op [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) een app (*Web API*) met als Redirect URI precies `http://127.0.0.1:80/api/spotify/callback`.
+   Spotify accepteert alleen `https://` of `http://127.0.0.1` mét poortnummer, nooit een LAN-IP. Log je niet in op de server zelf, dan bereikt die redirect de server toch niet (je plakt het adres); de poort moet dan alleen overeenkomen met `SPOTIFY_REDIRECT_URI`. Draait het dashboard op een andere poort, zet dan die poort erin én in `SPOTIFY_REDIRECT_URI`.
+2. Zet `SPOTIFY_CLIENT_ID` en `SPOTIFY_CLIENT_SECRET` in `.env` en herstart (`docker compose up -d`).
+3. Open **⚙ Instellingen → Spotify** en klik op *Verbinden met Spotify*. Op de server zelf (`http://127.0.0.1`) kom je vanzelf terug.
+   Vanaf een tablet of andere pc opent Spotify na het inloggen `http://127.0.0.1/…`, dat daar niet laadt. Plak dat adres uit de adresbalk in het veld op de pagina; de server maakt de koppeling af. Dat is eenmalig.
+4. Zet een **Speaker**-tegel op *Bron: Spotify*. Kies in de editor eventueel een standaard-speaker en vaste favorieten.
+
+De tegel toont hoes, titel, artiest, voortgang en speaker, met vorige/afspelen/volgende en (vanaf 3 hoog) volume. **☰** opent de kiezer: speaker kiezen of de muziek ernaartoe verplaatsen, en afspelen uit Favorieten, je Playlists of Zoeken.
+De server vraagt Spotify elke 5 s (15 s als er niets speelt) wat er speelt, alleen zolang er een dashboard open is, en stuurt het via SignalR naar alle schermen.
+
+- Het vernieuwingstoken staat in `data/spotify.json` en gaat nooit naar de browser. Ontkoppelen verwijdert het; helemaal intrekken via spotify.com/account/apps.
+- Spotify toont alleen speakers die kort geleden actief waren. Staat een speaker er niet bij, speel er één keer iets op af via de Spotify-app.
+- Een nieuwe app staat in *Development mode*: alleen gebruikers die je onder *User Management* toevoegt kunnen inloggen. Voor één huishouden is dat genoeg.
+- Lokaal ontwikkelen (`./dev-up.sh`): voeg ook `http://127.0.0.1:5173/api/spotify/callback` toe aan de Spotify-app.
+- Niet getest tegen de echte Spotify-API (geen account in de ontwikkelomgeving); de endpoints volgen de publieke Web API-documentatie.
 
 ## Wandscherm (Nest Hub-vervanger)
 

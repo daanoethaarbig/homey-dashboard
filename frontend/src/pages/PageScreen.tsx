@@ -19,7 +19,7 @@ export function PageScreen({ editing }: { editing: boolean }) {
   const summary = dashboard?.pages.find((p) => p.slug === pageSlug)
 
   if (!dashboards) return <div className="center muted">Laden…</div>
-  if (!dashboard) return <Navigate to="/" replace />
+  if (!dashboard) return <Navigate to="/d" replace />
   if (!summary) return <Navigate to={`/d/${dashboard.slug}`} replace />
 
   const screen = <PageLoader key={summary.id} pageId={summary.id} editing={editing} />

@@ -1,6 +1,6 @@
 import type {
-  AppSettings, CalendarResult, GeoResult, HomeyNotification, HomeyVariable, InsightLog, InsightPoint, Weather,
-  CapValue, Dashboard, DeviceInfo, FlowInfo, LayoutItem, MoodInfo, Page, StateSnapshot, Widget, WidgetConfig, WidgetType,
+  AppSettings, CalendarResult, GeoResult, GoogleCalendar, GoogleStatus, SpotifyDevice, SpotifyItem, SpotifyPlayer, SpotifySearch, SpotifyStatus, HomeyNotification, HomeyVariable, InsightLog, InsightPoint, Weather, RainForecast, EnergyPrices, WastePickup,
+  CapValue, Dashboard, DeviceInfo, FlowInfo, LayoutItem, MoodInfo, Page, StateSnapshot, Widget, WidgetConfig, WidgetType, ZoneInfo,
 } from './types'
 import { useEditorPin } from '../store/editorPin'
 
@@ -44,7 +44,7 @@ export const api = {
   deleteDashboard: (id: number) => request<void>('DELETE', `/api/dashboards/${id}`),
 
   page: (id: number) => request<Page>('GET', `/api/pages/${id}`),
-  createPage: (dashboardId: number, name: string) => request<Page>('POST', '/api/pages', { dashboardId, name }),
+  createPage: (dashboardId: number, name: string, columns = 12) => request<Page>('POST', '/api/pages', { dashboardId, name, columns }),
   updatePage: (id: number, name: string, sortOrder: number, columns: number) =>
     request<Page>('PUT', `/api/pages/${id}`, { name, sortOrder, columns }),
   deletePage: (id: number) => request<void>('DELETE', `/api/pages/${id}`),
@@ -59,6 +59,7 @@ export const api = {
 
   // homey
   devices: () => request<DeviceInfo[]>('GET', '/api/homey/devices'),
+  zones: () => request<ZoneInfo[]>('GET', '/api/homey/zones'),
   flows: () => request<FlowInfo[]>('GET', '/api/homey/flows'),
   moods: () => request<MoodInfo[]>('GET', '/api/homey/moods'),
   state: () => request<StateSnapshot>('GET', '/api/homey/state'),
@@ -83,9 +84,41 @@ export const api = {
   settings: () => request<AppSettings>('GET', '/api/settings'),
   saveSettings: (s: AppSettings) => request<AppSettings>('PUT', '/api/settings', s),
   weather: () => request<Weather | undefined>('GET', '/api/weather'),
+  rain: () => request<RainForecast | undefined>('GET', '/api/rain'),
+  energyPrices: () => request<EnergyPrices | undefined>('GET', '/api/energy-prices'),
+  waste: (days: number) => request<WastePickup[] | undefined>('GET', `/api/waste?days=${days}`),
   geocode: (q: string) => request<GeoResult[]>('GET', `/api/weather/geocode?q=${encodeURIComponent(q)}`),
   calendar: (days: number) => request<CalendarResult>('GET', `/api/calendar?days=${days}`),
   photos: () => request<string[]>('GET', '/api/photos'),
+
+  // Google Agenda (OAuth)
+  googleConnected: () => request<{ connected: boolean }>('GET', '/api/google/connected'),
+  googleStatus: () => request<GoogleStatus>('GET', `/api/google/status?origin=${encodeURIComponent(window.location.origin)}`),
+  /** Returns the Google login URL for this address; the caller navigates there. */
+  googleConnect: (loginHint?: string) => request<{ url: string }>('POST', '/api/google/connect', { origin: window.location.origin, loginHint }),
+  googleSaveCalendars: (email: string, calendars: GoogleCalendar[]) =>
+    request<void>('PUT', `/api/google/accounts/${encodeURIComponent(email)}/calendars`, calendars),
+  googleRefresh: (email: string) => request<void>('POST', `/api/google/accounts/${encodeURIComponent(email)}/refresh`),
+  googleDisconnect: (email: string) => request<void>('DELETE', `/api/google/accounts/${encodeURIComponent(email)}`),
+
+  // Spotify (OAuth on the server; playback needs Premium and a Spotify Connect speaker)
+  spotifyConnected: () => request<{ connected: boolean }>('GET', '/api/spotify/connected'),
+  spotifyStatus: () => request<SpotifyStatus>('GET', '/api/spotify/status'),
+  /** Returns the Spotify login URL; the caller navigates there. */
+  spotifyConnect: () => request<{ url: string }>('POST', '/api/spotify/connect'),
+  /** Finishes a login from another device: the address Spotify redirected that browser to. */
+  spotifyComplete: (url: string) => request<{ displayName: string }>('POST', '/api/spotify/complete', { url }),
+  spotifyDisconnect: () => request<void>('DELETE', '/api/spotify/account'),
+  spotifyDevices: () => request<SpotifyDevice[]>('GET', '/api/spotify/devices'),
+  spotifyPlayer: () => request<SpotifyPlayer>('GET', '/api/spotify/player'),
+  spotifyPlaylists: () => request<SpotifyItem[]>('GET', '/api/spotify/playlists'),
+  spotifySearch: (q: string) => request<SpotifySearch>('GET', `/api/spotify/search?q=${encodeURIComponent(q)}`),
+  spotifyPlay: (p: { deviceId?: string | null; contextUri?: string; trackUri?: string }) => request<void>('PUT', '/api/spotify/play', p),
+  spotifyPause: () => request<void>('POST', '/api/spotify/pause'),
+  spotifyNext: () => request<void>('POST', '/api/spotify/next'),
+  spotifyPrevious: () => request<void>('POST', '/api/spotify/previous'),
+  spotifyVolume: (percent: number, deviceId?: string | null) => request<void>('PUT', '/api/spotify/volume', { percent, deviceId }),
+  spotifyTransfer: (deviceId: string, play: boolean) => request<void>('PUT', '/api/spotify/transfer', { deviceId, play }),
 
   /** Download the export with the editor PIN, so private calendar links are included. */
   downloadExport: async () => {

@@ -14,7 +14,7 @@ public record DeviceInfo(string Id, string Name, string? Class, string? ZoneId, 
     List<CapabilityInfo> Capabilities);
 public record FlowInfo(string Id, string Name, bool Advanced, bool Enabled, bool Triggerable);
 public record MoodInfo(string Id, string Name, string? ZoneId);
-public record ZoneInfo(string Id, string Name, string? ParentId);
+public record ZoneInfo(string Id, string Name, string? ParentId, int Index, string? Icon);
 public record InsightLogInfo(string Uri, string Id, string Title, string? OwnerName, string? Units, int? Decimals);
 public record InsightPoint(string T, double? V);
 public record NotificationInfo(string Id, string Excerpt, string? DateCreated, string? OwnerName);
@@ -61,9 +61,14 @@ public class HomeyClient(HttpClient http, ILogger<HomeyClient> log)
     public async Task<List<ZoneInfo>> GetZonesAsync(CancellationToken ct = default)
     {
         using var doc = await GetDocAsync("manager/zones/zone", ct);
+        // Homey's own "index" when it has one, else by name (Homey returns zones keyed by uuid, in no useful order).
+        // Index in the result = that final position, so the frontend can simply sort on it.
         return doc.RootElement.EnumerateObject()
-            .Select(z => new ZoneInfo(z.Name, Str(z.Value, "name") ?? z.Name, Str(z.Value, "parent")))
-            .OrderBy(z => z.Name).ToList();
+            .Select(z => (Id: z.Name, Name: Str(z.Value, "name") ?? z.Name, Parent: Str(z.Value, "parent"),
+                Index: Num(z.Value, "index"), Icon: Str(z.Value, "icon")))
+            .OrderBy(z => z.Index ?? double.MaxValue).ThenBy(z => z.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select((z, i) => new ZoneInfo(z.Id, z.Name, z.Parent, i, z.Icon))
+            .ToList();
     }
 
     public async Task<List<DeviceInfo>> GetDevicesAsync(CancellationToken ct = default)
@@ -116,33 +121,46 @@ public class HomeyClient(HttpClient http, ILogger<HomeyClient> log)
 
     // ---------- insights ----------
 
-    /// <summary>GET /api/manager/insights/log. Only numeric logs (charts).</summary>
+    /// <summary>GET /api/manager/insights/log. Only numeric logs (charts). Homey Pro returns an array of
+    /// { id: "&lt;ownerUri&gt;:&lt;capability&gt;", ownerUri, ownerName, type, title, units, decimals };
+    /// an object keyed by id is accepted too.</summary>
     public async Task<List<InsightLogInfo>> GetInsightLogsAsync(CancellationToken ct = default)
     {
         using var doc = await GetDocAsync("manager/insights/log", ct);
-        var list = new List<InsightLogInfo>();
-        foreach (var l in doc.RootElement.EnumerateObject())
+        var root = doc.RootElement;
+        var items = root.ValueKind switch
         {
-            var v = l.Value;
+            JsonValueKind.Array => root.EnumerateArray().Select(e => (Key: (string?)null, Value: e)).ToList(),
+            JsonValueKind.Object => root.EnumerateObject().Select(p => (Key: (string?)p.Name, Value: p.Value)).ToList(),
+            _ => [],
+        };
+        var list = new List<InsightLogInfo>();
+        foreach (var (key, v) in items)
+        {
+            if (v.ValueKind != JsonValueKind.Object) continue;
             if (Str(v, "type") is { } type && type != "number") continue;
-            var uri = Str(v, "uri") ?? Str(v, "ownerUri") ?? "";
-            var id = Str(v, "id") ?? l.Name;
-            // Seen in practice: the full id can be "<uri>:<capability>". The entry endpoint wants uri and id separately.
-            if (uri.Length > 0 && id.StartsWith(uri + ":", StringComparison.Ordinal)) id = id[(uri.Length + 1)..];
-            list.Add(new InsightLogInfo(uri, id, Str(v, "title") ?? id, Str(v, "ownerName"), Str(v, "units"), (int?)Num(v, "decimals")));
+            var uri = Str(v, "ownerUri") ?? Str(v, "uri") ?? "";
+            var id = Str(v, "id") ?? key;
+            if (uri.Length == 0 || id is null) continue;
+            list.Add(new InsightLogInfo(uri, FullLogId(uri, id), Str(v, "title") ?? id, Str(v, "ownerName"), Str(v, "units"), (int?)Num(v, "decimals")));
         }
-        return list.Where(l => l.Uri.Length > 0).OrderBy(l => l.OwnerName).ThenBy(l => l.Title).ToList();
+        return list.OrderBy(l => l.OwnerName).ThenBy(l => l.Title).ToList();
     }
 
-    /// <summary>GET /api/manager/insights/log/:uri/:id/entry?resolution=… The response shape is not documented;
-    /// parsed defensively: { values: [ { t, v } ] } or [ [t, v] ] or a bare array.</summary>
+    /// <summary>The entry endpoint needs the full log id ("&lt;ownerUri&gt;:&lt;capability&gt;"), not just the capability.</summary>
+    private static string FullLogId(string uri, string id) =>
+        id.StartsWith(uri + ":", StringComparison.Ordinal) ? id : $"{uri}:{id}";
+
+    /// <summary>GET /api/manager/insights/log/:ownerUri/:fullId/entry?resolution=… Homey Pro answers
+    /// { updatesIn, values: [ { t, v } ] }; [ [t, v] ] and a bare array are accepted too.</summary>
     public async Task<List<InsightPoint>> GetInsightEntriesAsync(string uri, string id, string resolution, CancellationToken ct = default)
     {
+        id = FullLogId(uri, id); // widgets saved with only the capability id keep working
         var path = $"manager/insights/log/{Uri.EscapeDataString(uri)}/{Uri.EscapeDataString(id)}/entry?resolution={Uri.EscapeDataString(resolution)}";
         using var doc = await GetDocAsync(path, ct);
         var root = doc.RootElement;
         var values = root.ValueKind == JsonValueKind.Array ? root
-            : root.TryGetProperty("values", out var vs) ? vs : default;
+            : root.ValueKind == JsonValueKind.Object && root.TryGetProperty("values", out var vs) ? vs : default;
         var points = new List<InsightPoint>();
         if (values.ValueKind != JsonValueKind.Array) return points;
         foreach (var p in values.EnumerateArray())
@@ -152,7 +170,7 @@ public class HomeyClient(HttpClient http, ILogger<HomeyClient> log)
             else if (p.ValueKind == JsonValueKind.Array && p.GetArrayLength() >= 2) { t = p[0]; v = p[1]; }
             else continue;
             var time = t.ValueKind == JsonValueKind.String ? t.GetString()
-                : t.ValueKind == JsonValueKind.Number ? DateTimeOffset.FromUnixTimeMilliseconds(t.GetInt64()).ToString("o") : null;
+                : t.ValueKind == JsonValueKind.Number ? DateTimeOffset.FromUnixTimeMilliseconds((long)t.GetDouble()).ToString("o") : null;
             if (time is null) continue;
             points.Add(new InsightPoint(time, v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null));
         }

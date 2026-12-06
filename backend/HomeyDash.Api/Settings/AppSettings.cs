@@ -10,6 +10,8 @@ public class AppSettings
     public WeatherSettings Weather { get; set; } = new();
     public List<CalendarSource> Calendars { get; set; } = [];
     public List<PopupRule> Popups { get; set; } = [];
+    public EnergyPriceSettings EnergyPrice { get; set; } = new();
+    public WasteSettings Waste { get; set; } = new();
 }
 
 public class ScreensaverSettings
@@ -27,6 +29,18 @@ public class NightModeSettings
     public string End { get; set; } = "07:00";
     /// <summary>0.1–1. A browser cannot change the backlight; the screen is darkened with an overlay.</summary>
     public double Brightness { get; set; } = 0.35;
+}
+
+/// <summary>Added to the market price (incl. btw): energiebelasting + inkoopvergoeding, in €/kWh. 0 = bare market price.</summary>
+public class EnergyPriceSettings
+{
+    public double Markup { get; set; }
+}
+
+public class WasteSettings
+{
+    /// <summary>iCal link of the afvalkalender. Hidden from viewers without the editor PIN.</summary>
+    public string CalendarUrl { get; set; } = "";
 }
 
 public class WeatherSettings

@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { setCapability, useDevices } from '../store/devices'
 import { Tile, useAction, type WidgetProps } from './common'
+import { useLiveSlider } from './useLiveSlider'
 import { groupLevel, planDim, planToggle, type CapabilityCommand, type GroupMember } from './lightGroup'
 
 /** Sends all commands in parallel; reports how many lamps did not respond. */
@@ -20,7 +21,6 @@ export function LightGroupWidget({ widget, editing }: WidgetProps) {
   // Flat list [onoff, dim, onoff, dim, …] so useShallow only re-renders when one of these values changes.
   const raw = useDevices(useShallow((s) => deviceIds.flatMap((id) => [s.values[id]?.onoff ?? null, s.values[id]?.dim ?? null])))
   const { status, error, run } = useAction()
-  const [dragging, setDragging] = useState<number | null>(null)
 
   const members = useMemo<GroupMember[]>(() => deviceIds.map((id, i) => {
     const dim = raw[i * 2 + 1]
@@ -36,12 +36,10 @@ export function LightGroupWidget({ widget, editing }: WidgetProps) {
   const anyOn = onCount > 0
   const hasDimmable = members.some((m) => m.dimmable)
   const level = groupLevel(members)
+  // Sends while dragging; the dragged value is shown until the last request is done.
+  const slider = useLiveSlider((v) => run(() => execute(planDim(members, v))), 200)
+  const dragging = slider.draft
   const shown = dragging ?? level ?? 0
-
-  const commit = (v: number) => {
-    setDragging(null)
-    void run(() => execute(planDim(members, v)))
-  }
 
   return (
     <Tile
@@ -61,9 +59,7 @@ export function LightGroupWidget({ widget, editing }: WidgetProps) {
           disabled={editing}
           aria-label="Helderheid groep"
           onClick={(e) => e.stopPropagation()}
-          onChange={(e) => setDragging(Number(e.target.value))}
-          onPointerUp={(e) => commit(Number((e.target as HTMLInputElement).value))}
-          onKeyUp={(e) => commit(Number((e.target as HTMLInputElement).value))}
+          {...slider.handlers}
         />
       )}
     </Tile>

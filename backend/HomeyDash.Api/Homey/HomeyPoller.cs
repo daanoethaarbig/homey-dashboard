@@ -18,29 +18,40 @@ public class HomeyPoller(
     IOptions<HomeyOptions> options,
     ILogger<HomeyPoller> log) : BackgroundService
 {
+    /// <summary>A single slow answer or network hiccup is normal on a LAN. Only report Homey as offline after
+    /// this many failed polls in a row AND this long without a successful poll.</summary>
+    private const int OfflineAfterFailures = 3;
+    private static readonly TimeSpan OfflineAfter = TimeSpan.FromSeconds(20);
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         var failures = 0;
+        var lastSuccess = DateTimeOffset.UtcNow;
         while (!ct.IsCancellationRequested)
         {
             try
             {
                 await PollOnceAsync(ct);
-                if (failures > 0) log.LogInformation("Homey reachable again");
+                if (failures >= OfflineAfterFailures) log.LogInformation("Homey reachable again after {Failures} failed polls", failures);
                 failures = 0;
+                lastSuccess = DateTimeOffset.UtcNow;
                 await SetOnline(true, ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (Exception ex)
             {
                 failures++;
+                // Every failure is logged briefly (to see what goes wrong); the full exception only now and then.
                 if (failures == 1 || failures % 30 == 0) log.LogWarning(ex, "Polling Homey failed ({Failures}x)", failures);
-                await SetOnline(false, ct);
+                else log.LogInformation("Polling Homey failed ({Failures}x): {Message}", failures, ex.Message);
+                if (failures >= OfflineAfterFailures && DateTimeOffset.UtcNow - lastSuccess >= OfflineAfter)
+                    await SetOnline(false, ct);
             }
 
             var o = options.Value;
             var seconds = viewers.Count > 0 ? o.PollIntervalSeconds : o.IdlePollIntervalSeconds;
-            if (failures > 0) seconds = Math.Min(30, seconds * Math.Min(failures, 10)); // back off while offline
+            // First failures: retry at the normal pace (it is usually a hiccup). Then back off while offline.
+            if (failures >= OfflineAfterFailures) seconds = Math.Min(30, seconds * Math.Min(failures, 10));
             try { await signal.WaitAsync(TimeSpan.FromSeconds(seconds), ct); }
             catch (OperationCanceledException) { break; }
         }

@@ -1,6 +1,6 @@
-import { useState } from 'react'
 import { setCapability, useCapability, useDeviceInfo } from '../store/devices'
 import { Tile, useAction, type WidgetProps } from './common'
+import { useLiveSlider } from './useLiveSlider'
 
 export function DimmerWidget({ widget, editing }: WidgetProps) {
   const { deviceId, icon } = widget.config
@@ -10,16 +10,11 @@ export function DimmerWidget({ widget, editing }: WidgetProps) {
   const hasOnOff = device?.capabilities.some((c) => c.id === 'onoff') ?? true
   const { status, error, run } = useAction()
 
-  // Local value while the slider is being dragged; the live value takes over again afterwards.
-  const [dragging, setDragging] = useState<number | null>(null)
+  // Sends while dragging; the dragged value is shown until the last request is done.
+  const slider = useLiveSlider((v) => deviceId ? run(() => setCapability(deviceId, 'dim', v)) : Promise.resolve())
   const live = typeof dim === 'number' ? dim : 0
-  const shown = dragging ?? live
+  const shown = slider.draft ?? live
   const on = hasOnOff ? onoff === true : live > 0
-
-  const commit = (v: number) => {
-    setDragging(null)
-    if (deviceId) void run(() => setCapability(deviceId, 'dim', v))
-  }
 
   return (
     <Tile
@@ -38,9 +33,7 @@ export function DimmerWidget({ widget, editing }: WidgetProps) {
         value={shown}
         disabled={editing || !deviceId}
         onClick={(e) => e.stopPropagation()}
-        onChange={(e) => setDragging(Number(e.target.value))}
-        onPointerUp={(e) => commit(Number((e.target as HTMLInputElement).value))}
-        onKeyUp={(e) => commit(Number((e.target as HTMLInputElement).value))}
+        {...slider.handlers}
       />
     </Tile>
   )

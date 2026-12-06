@@ -2,7 +2,7 @@ import { api } from '../api/rest'
 import type { CalendarEvent } from '../api/types'
 import { useNow, usePolling } from '../lib/hooks'
 import { dayName, weatherIcon, weatherLabel } from '../lib/weather'
-import { useSettings } from '../store/settings'
+import { useHasCalendars, useSettings } from '../store/settings'
 import type { WidgetProps } from './common'
 
 // ---------------------------------------------------------------- clock
@@ -92,7 +92,7 @@ export function upcomingEvents(events: CalendarEvent[], now: Date) {
 
 export function CalendarWidget({ widget }: WidgetProps) {
   const days = widget.config.days ?? 7
-  const hasCalendars = useSettings((s) => (s.settings?.calendars.length ?? 0) > 0)
+  const hasCalendars = useHasCalendars()
   const { data, error } = usePolling(hasCalendars ? () => api.calendar(days) : null, 5 * 60_000, [days, hasCalendars])
   const now = useNow(60_000)
 

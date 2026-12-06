@@ -98,7 +98,23 @@ function SettingsForm() {
         </section>
 
         <section className="card">
+          <h2>Stroomprijs</h2>
+          <label className="field"><span>Opslag (€/kWh)</span>
+            <input type="number" step={0.001} min={-1} max={2} value={s.energyPrice?.markup ?? 0}
+              onChange={(e) => patch('energyPrice', { markup: Number(e.target.value) || 0 })} /></label>
+          <small className="muted block">Energiebelasting + inkoopvergoeding van je leverancier. Bij 0 zie je de kale beursprijs incl. btw. Prijzen van EnergyZero (gratis, geen account nodig).</small>
+        </section>
+
+        <section className="card">
+          <h2>Muziek</h2>
+          <Link className="btn gcal-link" to="/instellingen/spotify">🎧 Spotify verbinden (afspelen op elke speaker) →</Link>
+          <small className="muted block">Daarna zet je een Speaker-tegel op <i>Bron: Spotify</i>.</small>
+        </section>
+
+        <section className="card">
           <h2>Agenda's</h2>
+          <Link className="btn gcal-link" to="/instellingen/google-agenda">📅 Google Agenda verbinden (inloggen met Google) →</Link>
+          <p className="muted">Of voeg een agenda toe met een iCal-link:</p>
           {s.calendars.map((c, i) => (
             <div key={i} className="row-edit">
               <input type="color" value={c.color} aria-label="Kleur" onChange={(e) => patch('calendars', s.calendars.map((x, j) => (j === i ? { ...x, color: e.target.value } : x)))} />
@@ -109,6 +125,14 @@ function SettingsForm() {
           ))}
           <button className="btn" onClick={() => patch('calendars', [...s.calendars, { name: '', url: '', color: COLORS[s.calendars.length % COLORS.length] }])}>＋ Agenda</button>
           <small className="muted block">Google Agenda: Instellingen → je agenda → <i>Geheim adres in iCal-indeling</i>. iCloud: deel de agenda openbaar en kopieer de webcal-link. De links zijn privé en worden alleen met de editor-pincode getoond.</small>
+        </section>
+
+        <section className="card">
+          <h2>Afvalkalender</h2>
+          <label className="field"><span>iCal-adres</span>
+            <input placeholder="https://… .ics of webcal://…" value={s.waste?.calendarUrl ?? ''}
+              onChange={(e) => patch('waste', { calendarUrl: e.target.value })} /></label>
+          <small className="muted block">De meeste gemeenten en afvalwijzers bieden de ophaalkalender als iCal-link (vaak "toevoegen aan agenda"). De titel van elke afspraak wordt het afvaltype. De link is privé en wordt alleen met de editor-pincode getoond.</small>
         </section>
 
         <section className="card">

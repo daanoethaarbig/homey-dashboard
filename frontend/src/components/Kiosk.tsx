@@ -8,7 +8,7 @@ import { weatherIcon, weatherLabel } from '../lib/weather'
 import { streamUrl, useCameras } from '../store/cameras'
 import { useDevices } from '../store/devices'
 import { usePopup } from '../store/popup'
-import { inTimeRange, useSettings } from '../store/settings'
+import { inTimeRange, useHasCalendars, useSettings } from '../store/settings'
 import { useTimers } from '../store/timers'
 import { upcomingEvents, useWeather } from '../widgets/InfoWidgets'
 
@@ -104,7 +104,7 @@ function Screensaver() {
 function SaverContent({ showPhotos, photoSeconds }: { showPhotos: boolean; photoSeconds: number }) {
   const now = useNow(1000)
   const { data: weather } = useWeather()
-  const hasCalendars = useSettings((s) => (s.settings?.calendars.length ?? 0) > 0)
+  const hasCalendars = useHasCalendars()
   const { data: calendar } = usePolling(hasCalendars ? () => api.calendar(2) : null, 5 * 60_000, [hasCalendars])
   const { data: photos } = usePolling(showPhotos ? api.photos : null, 30 * 60_000, [showPhotos])
   const photo = photos?.length ? photos[Math.floor(now.getTime() / (photoSeconds * 1000)) % photos.length] : null

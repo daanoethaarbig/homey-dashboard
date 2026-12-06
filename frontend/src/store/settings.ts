@@ -10,6 +10,8 @@ function readKiosk(): boolean {
 
 interface SettingsState {
   settings: AppSettings | null
+  /** At least one Google Agenda calendar is connected and switched on. */
+  googleConnected: boolean
   /** This browser is a wall/table screen: screensaver, night mode and pop-ups are active here. */
   kiosk: boolean
   load: () => Promise<void>
@@ -18,9 +20,11 @@ interface SettingsState {
 
 export const useSettings = create<SettingsState>((set) => ({
   settings: null,
+  googleConnected: false,
   kiosk: readKiosk(),
   load: async () => {
     try { set({ settings: await api.settings() }) } catch { /* keep previous */ }
+    try { set({ googleConnected: (await api.googleConnected()).connected }) } catch { /* keep previous */ }
   },
   setKiosk: (kiosk) => {
     try { localStorage.setItem(KIOSK_KEY, kiosk ? '1' : '0') } catch { /* private mode */ }
@@ -37,3 +41,7 @@ export function inTimeRange(now: Date, start: string, end: string) {
   const s = toMinutes(start), e = toMinutes(end)
   return s <= e ? n >= s && n < e : n >= s || n < e
 }
+
+/** Any calendar to show: iCal links from the settings or a connected Google account. */
+export const useHasCalendars = () =>
+  useSettings((s) => (s.settings?.calendars.length ?? 0) > 0 || s.googleConnected)

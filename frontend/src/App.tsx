@@ -5,6 +5,9 @@ import { PageScreen } from './pages/PageScreen'
 import { startLive } from './api/signalr'
 import { KioskLayer } from './components/Kiosk'
 import { SettingsPage } from './pages/SettingsPage'
+import { GoogleCalendarPage } from './pages/GoogleCalendarPage'
+import { SpotifyPage } from './pages/SpotifyPage'
+import { ZoneScreen } from './pages/ZoneScreen'
 import { useSettings } from './store/settings'
 
 function FirstPage() {
@@ -14,7 +17,7 @@ function FirstPage() {
   if (error) return <div className="center error">Server niet bereikbaar: {error}</div>
   if (!dashboards) return <div className="center muted">Laden…</div>
   const d = dashboards.find((x) => x.slug === dash) ?? dashboards[0]
-  if (!d) return <div className="center muted">Nog geen dashboards.</div>
+  if (!d) return <Navigate to="/" replace />
   return <Navigate to={`/d/${d.slug}/${d.pages[0]?.slug ?? 'home'}`} replace />
 }
 
@@ -29,11 +32,17 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<FirstPage />} />
+        <Route path="/" element={<ZoneScreen editing={false} />} />
+        <Route path="/edit" element={<ZoneScreen editing />} />
+        <Route path="/zone/:zoneId" element={<ZoneScreen editing={false} />} />
+        <Route path="/zone/:zoneId/edit" element={<ZoneScreen editing />} />
+        <Route path="/d" element={<FirstPage />} />
         <Route path="/d/:dash" element={<FirstPage />} />
         <Route path="/d/:dash/:page" element={<PageScreen editing={false} />} />
         <Route path="/d/:dash/:page/edit" element={<PageScreen editing />} />
         <Route path="/instellingen" element={<SettingsPage />} />
+        <Route path="/instellingen/google-agenda" element={<GoogleCalendarPage />} />
+        <Route path="/instellingen/spotify" element={<SpotifyPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <KioskLayer />
