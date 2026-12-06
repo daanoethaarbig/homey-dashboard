@@ -259,7 +259,7 @@ export function CalendarEditor({ config, onChange }: EditorProps) {
       <span>Aantal dagen vooruit</span>
       <input type="number" min={1} max={31} value={config.days ?? 7} onChange={(e) => onChange({ ...config, days: Math.max(1, Math.min(31, Number(e.target.value) || 7)) })} />
     </label>
-    <p className="muted">Agenda's voeg je toe bij <Link to="/instellingen/google-agenda">Google Agenda</Link> of als iCal-link bij <Link to="/instellingen">Instellingen</Link>.</p>
+    <p className="muted">Agenda's voeg je toe bij <Link to="/instellingen/agendas">Agenda's</Link> (Google, Outlook of een iCal-link).</p>
   </>
 }
 

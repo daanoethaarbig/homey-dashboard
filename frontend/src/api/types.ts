@@ -82,7 +82,7 @@ export interface AppSettings {
   screensaver: { enabled: boolean; idleMinutes: number; showPhotos: boolean; photoSeconds: number }
   nightMode: { enabled: boolean; start: string; end: string; brightness: number }
   weather: { latitude: number | null; longitude: number | null; locationName: string | null }
-  calendars: { name: string; url: string; color: string }[]
+  calendars: { name: string; url: string; color: string; display?: CalendarDisplay }[]
   popups: PopupRule[]
   energyPrice: { markup: number }
   waste: { calendarUrl: string }
@@ -95,12 +95,18 @@ export interface Weather {
   daily: { date: string; code: number; max: number; min: number; precipitationProbability: number; sunrise: string; sunset: string }[]
 }
 export interface GeoResult { name: string; region: string | null; country: string | null; latitude: number; longitude: number }
-export interface CalendarEvent { title: string; start: string; end: string; allDay: boolean; location: string | null; calendar: string; color: string }
+export interface CalendarEvent { title: string; start: string; end: string; allDay: boolean; location: string | null; calendar: string; color: string; busy?: boolean }
 export interface CalendarResult { events: CalendarEvent[]; errors: string[] }
 
-export interface GoogleCalendar { id: string; name: string; color: string; enabled: boolean }
-export interface GoogleAccount { email: string; calendars: GoogleCalendar[] }
+/** How much of an appointment the dashboard shows: everything, or only that you are busy. */
+export type CalendarDisplay = 'full' | 'busy'
+export interface GoogleCalendar { id: string; name: string; color: string; enabled: boolean; display: CalendarDisplay }
+export interface GoogleAccount { email: string; work: boolean; loginLost: boolean; calendars: GoogleCalendar[] }
 export interface GoogleStatus { configured: boolean; redirectUri: string; fixedRedirectUri: boolean; accounts: GoogleAccount[] }
+export type MicrosoftCalendar = GoogleCalendar
+export type MicrosoftAccount = GoogleAccount
+/** Microsoft accepts http redirect URIs only for localhost. */
+export interface MicrosoftStatus extends GoogleStatus { redirectUriAllowed: boolean }
 
 export interface SpotifyStatus {
   configured: boolean; redirectUri: string; fixedRedirectUri: boolean

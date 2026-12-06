@@ -379,6 +379,7 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 .notice--error { border-color: color-mix(in srgb, var(--danger) 50%, transparent); color: var(--danger); }
 .notice--warn { border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
 .notice code, .gcal-steps code { background: var(--bg); padding: 1px 5px; border-radius: 5px; font-size: .92em; }
+.agenda__item--busy { font-style: italic; opacity: .6; }
 .gcal-link { margin-bottom: 12px; }
 .gcal-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .gcal-head h2 { margin: 0; overflow-wrap: anywhere; }

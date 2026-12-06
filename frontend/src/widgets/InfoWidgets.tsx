@@ -115,7 +115,7 @@ export function CalendarWidget({ widget }: WidgetProps) {
           <section key={day}>
             <h4>{dayLabel(day, now)}</h4>
             {list.map((e, i) => (
-              <div key={i} className="agenda__item">
+              <div key={i} className={e.busy ? 'agenda__item agenda__item--busy' : 'agenda__item'}>
                 <span className="agenda__dot" style={{ background: e.color }} title={e.calendar} />
                 <span className="agenda__time">{e.allDay ? 'Hele dag' : new Date(e.start).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</span>
                 <span className="agenda__title">{e.title}{e.location && <small> · {e.location}</small>}</span>

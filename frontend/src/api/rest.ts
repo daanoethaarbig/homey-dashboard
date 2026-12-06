@@ -1,5 +1,5 @@
 import type {
-  AppSettings, CalendarResult, GeoResult, GoogleCalendar, GoogleStatus, SpotifyDevice, SpotifyItem, SpotifyPlayer, SpotifySearch, SpotifyStatus, HomeyNotification, HomeyVariable, InsightLog, InsightPoint, Weather, RainForecast, EnergyPrices, WastePickup,
+  AppSettings, CalendarResult, GeoResult, GoogleCalendar, GoogleStatus, MicrosoftCalendar, MicrosoftStatus, SpotifyDevice, SpotifyItem, SpotifyPlayer, SpotifySearch, SpotifyStatus, HomeyNotification, HomeyVariable, InsightLog, InsightPoint, Weather, RainForecast, EnergyPrices, WastePickup,
   CapValue, Dashboard, DeviceInfo, FlowInfo, LayoutItem, MoodInfo, Page, StateSnapshot, Widget, WidgetConfig, WidgetType, ZoneInfo,
 } from './types'
 import { useEditorPin } from '../store/editorPin'
@@ -100,6 +100,15 @@ export const api = {
     request<void>('PUT', `/api/google/accounts/${encodeURIComponent(email)}/calendars`, calendars),
   googleRefresh: (email: string) => request<void>('POST', `/api/google/accounts/${encodeURIComponent(email)}/refresh`),
   googleDisconnect: (email: string) => request<void>('DELETE', `/api/google/accounts/${encodeURIComponent(email)}`),
+
+  // Outlook / Microsoft 365 agenda (OAuth), same shape as Google
+  microsoftConnected: () => request<{ connected: boolean }>('GET', '/api/microsoft/connected'),
+  microsoftStatus: () => request<MicrosoftStatus>('GET', `/api/microsoft/status?origin=${encodeURIComponent(window.location.origin)}`),
+  microsoftConnect: (loginHint?: string) => request<{ url: string }>('POST', '/api/microsoft/connect', { origin: window.location.origin, loginHint }),
+  microsoftSaveCalendars: (email: string, calendars: MicrosoftCalendar[]) =>
+    request<void>('PUT', `/api/microsoft/accounts/${encodeURIComponent(email)}/calendars`, calendars),
+  microsoftRefresh: (email: string) => request<void>('POST', `/api/microsoft/accounts/${encodeURIComponent(email)}/refresh`),
+  microsoftDisconnect: (email: string) => request<void>('DELETE', `/api/microsoft/accounts/${encodeURIComponent(email)}`),
 
   // Spotify (OAuth on the server; playback needs Premium and a Spotify Connect speaker)
   spotifyConnected: () => request<{ connected: boolean }>('GET', '/api/spotify/connected'),
