@@ -375,16 +375,26 @@ public class MicrosoftCalendarClient(HttpClient http, MicrosoftStore store, IOpt
         {
             var err = TryRead(body, "error");
             var desc = TryRead(body, "error_description");
+            log.LogWarning("Microsoft token endpoint {Status}: {Error} {Description}", (int)res.StatusCode, err, desc);
             throw new MicrosoftException(err switch
             {
                 "invalid_grant" => "Toegang verlopen of ingetrokken. Verbind het account opnieuw.",
-                "invalid_client" or "unauthorized_client" => "Client-ID of client-secret klopt niet.",
+                "invalid_client" or "unauthorized_client" => $"Client-ID of client-secret klopt niet ({AadstsSummary(desc) ?? err}).",
                 "consent_required" or "access_denied" => ConsentErrorMessage(err, desc),
                 _ when desc?.Contains("AADSTS65001") == true || desc?.Contains("AADSTS90094") == true => ConsentErrorMessage(err, desc),
                 _ => $"Microsoft weigerde ({(int)res.StatusCode}): {desc ?? err ?? body}",
             }, invalidGrant: err == "invalid_grant");
         }
         return JsonSerializer.Deserialize<TokenResponse>(body) ?? throw new MicrosoftException("Leeg antwoord van Microsoft");
+    }
+
+    /// <summary>"AADSTS7000215: Invalid client secret provided. Trace ID: …" → the code and its first sentence.</summary>
+    public static string? AadstsSummary(string? description)
+    {
+        if (string.IsNullOrWhiteSpace(description)) return null;
+        var line = description.Split('\r', '\n')[0];
+        var trace = line.IndexOf(" Trace ID:", StringComparison.Ordinal);
+        return (trace > 0 ? line[..trace] : line).Trim();
     }
 
     private async Task<JsonDocument> GetJsonAsync(string url, string accessToken, CancellationToken ct)

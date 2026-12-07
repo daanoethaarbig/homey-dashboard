@@ -96,6 +96,14 @@ public class MicrosoftCalendarTests
         Assert.Equal("(geen titel)", Parse("{\"subject\":\"\"," + Times + "}")!.Title);
 
     [Fact]
+    public void Aadsts_summary_drops_trace_details()
+    {
+        Assert.Equal("AADSTS7000215: Invalid client secret provided.",
+            MicrosoftCalendarClient.AadstsSummary("AADSTS7000215: Invalid client secret provided. Trace ID: abc Correlation ID: def\r\nTimestamp: x"));
+        Assert.Null(MicrosoftCalendarClient.AadstsSummary(null));
+    }
+
+    [Fact]
     public void Consent_blocked_message()
     {
         Assert.Equal("Je werk- of schoolaccount staat koppelen niet toe. Vraag je IT-beheerder om toestemming, of gebruik een iCal-link.",

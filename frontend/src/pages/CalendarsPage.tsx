@@ -4,6 +4,7 @@ import { api } from '../api/rest'
 import type { AppSettings, CalendarDisplay, CalendarResult, GoogleAccount, GoogleCalendar, GoogleStatus, MicrosoftStatus } from '../api/types'
 import { PinGate } from '../components/PinGate'
 import { noticeText, parseCalendarNotice } from '../lib/calendarNotice'
+import { finishOAuthPopup, onOAuthResult, startOAuthLogin } from '../lib/oauthPopup'
 import { useSettings } from '../store/settings'
 
 const COLORS = ['#4f8cff', '#3ecf8e', '#f5b942', '#f2555a', '#b07cff', '#2ec4c4']
@@ -30,18 +31,27 @@ interface Provider {
 
 /** Connect Google and Outlook accounts with OAuth, choose their calendars, and manage iCal links. */
 export function CalendarsPage() {
+  // Inside the login popup the callback lands here: pass the result to the opener and close.
+  const [inPopup] = useState(() => finishOAuthPopup(window.location.search))
+  if (inPopup) return <div className="center muted">Klaar. Je kunt dit venster sluiten.</div>
   return <PinGate cancelTo="/instellingen"><CalendarsSettings /></PinGate>
 }
 
 function CalendarsSettings() {
   const [params, setParams] = useSearchParams()
   const [error, setError] = useState<string | null>(null)
-  // Result of the OAuth redirect, kept after the query string is cleaned up.
-  const [notice] = useState(() => noticeText(parseCalendarNotice(params)))
+  // Result of the OAuth login (popup message, or redirect when the popup was blocked), kept after the query string is cleaned up.
+  const [notice, setNotice] = useState(() => noticeText(parseCalendarNotice(params)))
   const [anyEnabled, setAnyEnabled] = useState<Record<string, boolean>>({})
+  // Bumped when a popup login finishes, so the account sections reload.
+  const [loginCount, setLoginCount] = useState(0)
 
   useEffect(() => {
     if (params.has('connected') || params.has('error') || params.has('provider')) setParams({}, { replace: true })
+    return onOAuthResult((query) => {
+      setNotice(noticeText(parseCalendarNotice(new URLSearchParams(query))))
+      setLoginCount((n) => n + 1)
+    })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -57,8 +67,8 @@ function CalendarsSettings() {
         {notice.ok && <div className="notice notice--ok">{notice.ok}</div>}
         {notice.error && <div className="notice notice--error">{notice.error}</div>}
 
-        <ProviderSection provider={GOOGLE} onError={setError} onEnabled={(v) => setAnyEnabled((a) => ({ ...a, google: v }))} />
-        <ProviderSection provider={MICROSOFT} onError={setError} onEnabled={(v) => setAnyEnabled((a) => ({ ...a, microsoft: v }))} />
+        <ProviderSection key={`google:${loginCount}`} provider={GOOGLE} onError={setError} onEnabled={(v) => setAnyEnabled((a) => ({ ...a, google: v }))} />
+        <ProviderSection key={`microsoft:${loginCount}`} provider={MICROSOFT} onError={setError} onEnabled={(v) => setAnyEnabled((a) => ({ ...a, microsoft: v }))} />
         <ICalSection onError={setError} />
         {(anyEnabled.google || anyEnabled.microsoft) && <Preview />}
       </main>
@@ -76,7 +86,10 @@ function ProviderSection({ provider: p, onError, onEnabled }: { provider: Provid
 
   const connect = async (loginHint?: string) => {
     setBusy(true); onError(null)
-    try { window.location.href = (await p.connect(loginHint)).url }
+    try {
+      // null = popup blocked and this tab is going to the login page: stay busy until it leaves.
+      if (await startOAuthLogin(async () => (await p.connect(loginHint)).url)) setBusy(false)
+    }
     catch (e) { onError((e as Error).message); setBusy(false) }
   }
 
