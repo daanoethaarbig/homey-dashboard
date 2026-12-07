@@ -191,3 +191,11 @@ Geverifieerd tegen de HomeyAPIV3Local-documentatie (athombv.github.io/node-homey
 `HomeyPoller` pollt elke 2 s zolang er een browser verbonden is en elke 30 s als niemand kijkt.
 Homey heeft een realtime socket (socket.io). Vervang de poller daardoor zodra je de events hebt nagekeken;
 `DeviceStateCache` en de SignalR-kant blijven hetzelfde.
+
+## Licentie
+
+Homey Dashboard is gratis en open-source onder de [MIT-licentie](LICENSE): je mag het gebruiken, aanpassen
+en verspreiden, ook commercieel, zolang de copyright-melding blijft staan. Er is geen garantie.
+
+Bijdragen zijn welkom: open een issue of een pull request. Homey is een merk van Athom B.V.;
+dit project is onafhankelijk en niet door Athom gemaakt of goedgekeurd.
