@@ -14,6 +14,46 @@
     <!-- Home-screen app on iPad: content runs under the status bar (the top bar pads for it) -->
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Homey Dashboard</title>
+    <!-- Instead of a white screen: when the app does not start, show what went wrong (old ES5 on purpose, it must run anywhere) -->
+    <script>
+      (function () {
+        var problems = []
+        var ready = false // the old iPad can take a while: no verdict in the first 10 seconds
+        function root() { return document.getElementById('root') }
+        function started() { var r = root(); return r && r.firstChild }
+        function show() {
+          var box = document.getElementById('boot-error')
+          if (started()) { if (box) box.parentNode.removeChild(box); return }
+          if (!document.body) return
+          if (!box) {
+            box = document.createElement('pre')
+            box.id = 'boot-error'
+            box.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;margin:0;padding:24px;overflow:auto;white-space:pre-wrap;' +
+              'background:#0f1216;color:#e8ebef;font:14px/1.5 -apple-system,sans-serif;z-index:99999'
+            document.body.appendChild(box)
+          }
+          box.textContent = 'Het dashboard start niet.\n\n' + (problems.length ? problems.join('\n\n') : 'Geen foutmelding opgevangen.') +
+            '\n\nVersie: ' + (window.System ? 'oud (legacy)' : window.__vite_is_modern_browser ? 'nieuw' : 'nog geen geladen') +
+            '\nBrowser: ' + navigator.userAgent
+        }
+        function add(text) { problems.push(String(text).slice(0, 1500)); if (ready) setTimeout(show, 500) }
+        window.addEventListener('error', function (e) {
+          var t = e.target
+          if (t && t !== window && (t.src || t.href)) add('Kon niet laden: ' + (t.src || t.href))
+          else add((e.error && e.error.stack) ? e.message + '\n' + e.error.stack : e.message + ' (' + e.filename + ':' + e.lineno + ')')
+        }, true)
+        window.addEventListener('unhandledrejection', function (e) {
+          var r = e.reason
+          add('Promise: ' + (r && r.stack ? r.message + '\n' + r.stack : r))
+        })
+        var log = console.error
+        console.error = function () {
+          if (!started()) add('console.error: ' + Array.prototype.join.call(arguments, ' '))
+          return log.apply(console, arguments)
+        }
+        setTimeout(function () { ready = true; show() }, 10000)
+      })()
+    </script>
     <!-- Old Safari (iOS 12) ignores `gap` in flexbox: the CSS then spaces children with margins instead -->
     <script>
       (function () {
