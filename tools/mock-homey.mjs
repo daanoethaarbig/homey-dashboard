@@ -13,7 +13,7 @@ const devices = {
   'lamp-2': { id: 'lamp-2', name: 'Eettafel lamp', class: 'light', zone: 'z1', available: true, capabilitiesObj: {
     onoff: cap('onoff', 'Aan/uit', 'boolean', true, { setable: true }),
     dim: cap('dim', 'Dimniveau', 'number', 0.9, { setable: true, min: 0, max: 1, step: 0.01 }) } },
-  'plug-1': { id: 'plug-1', name: 'Staande lamp (stekker)', class: 'socket', zone: 'z1', available: true, capabilitiesObj: {
+  'plug-1': { id: 'plug-1', name: 'Staande lamp (stekker)', class: 'socket', virtualClass: 'light', zone: 'z1', available: true, capabilitiesObj: {
     onoff: cap('onoff', 'Aan/uit', 'boolean', true, { setable: true }) } },
   'thermo-1': { id: 'thermo-1', name: 'Thermostaat', class: 'thermostat', zone: 'z1', available: true, capabilitiesObj: {
     target_temperature: cap('target_temperature', 'Doeltemperatuur', 'number', 20, { setable: true, min: 5, max: 30, step: 0.5, units: '°C' }),

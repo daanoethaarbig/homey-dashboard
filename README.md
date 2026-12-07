@@ -147,6 +147,14 @@ Niet doorzetten op je router. Voor toegang van buiten: Tailscale/WireGuard.
 Open het dashboard daarna **altijd via dat icoon**, niet via Safari. Alleen dan zijn er geen adresbalk en tabbladen. Vergrendel het zo nodig met Begeleide toegang (Instellingen → Toegankelijkheid).
 In een gewone Safari-tab staat er een ⛶-knop in de bovenbalk voor volledig scherm. Safari laat dat los zodra je de pagina herlaadt of de iPad vergrendelt.
 
+**Als app installeren (gratis, zonder app store)**: het dashboard is een PWA. Na installatie opent het met een eigen icoon, schermvullend en zonder adresbalk.
+- **iPhone/iPad**: zie hierboven (Safari → Deel → Zet op beginscherm).
+- **Android**: open het in Chrome → menu ⋮ → **Toevoegen aan startscherm** (of **App installeren**).
+- **Windows/macOS**: open het in Chrome of Edge → het installeer-icoon rechts in de adresbalk, of menu → **App installeren**.
+
+Chrome en Edge maken alleen een echte app (eigen venster, geen adresbalk) als het dashboard via `https` of `localhost` opent. Via `http://<lxc-ip>` wordt het op Android en desktop een snelkoppeling die in de browser opent; iOS maakt er wel altijd een webapp van.
+Gratis https: zet [Tailscale](https://tailscale.com) op de LXC en draai `tailscale serve --bg 80`. Het dashboard staat dan op `https://<naam>.<tailnet>.ts.net`, op al je apparaten met Tailscale, ook buitenshuis. Dat adres werkt ook als redirect-URI voor de Outlook-koppeling.
+
 **Nooit ingezoomd**: dubbeltikken en knijpen zoomen niet in, en tekstvelden zoomen niet in als je erop tikt. Raakt de pagina toch ingezoomd, dan springt ze direct terug naar 100%.
 **Vegen naar links/rechts** gaat naar de volgende/vorige pagina. De puntjes onderaan laten zien waar je bent. Op schuiven en in de grafiek veeg je niet van pagina.
 

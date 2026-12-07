@@ -89,7 +89,9 @@ public class HomeyClient(HttpClient http, ILogger<HomeyClient> log)
                         v.TryGetProperty("value", out var val) ? val.Clone() : DeviceStateCache.JsonNull));
                 }
             var zoneId = Str(d.Value, "zone");
-            list.Add(new DeviceInfo(d.Name, Str(d.Value, "name") ?? d.Name, Str(d.Value, "class"), zoneId,
+            // A socket with "what's plugged in" set (e.g. a lamp) keeps class "socket" and gets virtualClass "light".
+            var cls = Str(d.Value, "virtualClass") ?? Str(d.Value, "class");
+            list.Add(new DeviceInfo(d.Name, Str(d.Value, "name") ?? d.Name, cls, zoneId,
                 zoneId != null && zones.TryGetValue(zoneId, out var zn) ? zn : null,
                 Bool(d.Value, "available") ?? true, caps));
         }
