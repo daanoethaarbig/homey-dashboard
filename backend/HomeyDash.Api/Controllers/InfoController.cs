@@ -14,6 +14,21 @@ public class InfoController : ControllerBase
     public async Task<IActionResult> Weather([FromServices] WeatherService weather, CancellationToken ct) =>
         await weather.GetAsync(ct) is { } w ? Ok(w) : NoContent();
 
+    /// <summary>Buienradar: rain in the next 2 hours for the weather location. 204 when no location is set or no data.</summary>
+    [HttpGet("rain")]
+    public async Task<IActionResult> Rain([FromServices] RainService rain, CancellationToken ct) =>
+        await rain.GetAsync(ct) is { } r ? Ok(r) : NoContent();
+
+    /// <summary>EnergyZero day-ahead prices for today and tomorrow (incl. btw + the markup from the settings). 204 when unavailable.</summary>
+    [HttpGet("energy-prices")]
+    public async Task<IActionResult> EnergyPrices([FromServices] EnergyPriceService prices, CancellationToken ct) =>
+        await prices.GetAsync(ct) is { } p ? Ok(p) : NoContent();
+
+    /// <summary>Afvalkalender: pickups in the next `days` days. 204 when no link is set or it cannot be read.</summary>
+    [HttpGet("waste")]
+    public async Task<IActionResult> Waste([FromServices] WasteService waste, [FromQuery] int days = 14, CancellationToken ct = default) =>
+        await waste.GetAsync(Math.Clamp(days, 1, 60), ct) is { } w ? Ok(w) : NoContent();
+
     [HttpGet("weather/geocode")]
     public async Task<ActionResult<List<GeoResult>>> Geocode([FromQuery] string q, [FromServices] WeatherService weather, CancellationToken ct)
     {

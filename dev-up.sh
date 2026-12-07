@@ -106,6 +106,8 @@ if [[ $USE_MOCK == 1 ]]; then
   GO2RTC_URL="http://localhost:$MOCK_GO2RTC_PORT"
   DB_FILE="dev-mock.db"
   EDITOR_PIN=""
+  # New mock database: fill it with sample homes and pages once the backend runs.
+  [[ -f "data/$DB_FILE" ]] && SEED_MOCK=0 || SEED_MOCK=1
 else
   load_env
   DB_FILE="dev.db"
@@ -132,6 +134,16 @@ export Homey__ApiKey="$HOMEY_API_KEY"
 export Homey__PollIntervalSeconds="${POLL_SECONDS:-2}"
 export Editor__Pin="${EDITOR_PIN:-}"
 export Go2rtc__BaseUrl="${GO2RTC_URL:-}"
+export Google__ClientId="${GOOGLE_CLIENT_ID:-}"
+export Google__ClientSecret="${GOOGLE_CLIENT_SECRET:-}"
+export Google__RedirectUri="${GOOGLE_REDIRECT_URI:-}"
+export Microsoft__ClientId="${MICROSOFT_CLIENT_ID:-}"
+export Microsoft__ClientSecret="${MICROSOFT_CLIENT_SECRET:-}"
+export Microsoft__RedirectUri="${MICROSOFT_REDIRECT_URI:-}"
+export Spotify__ClientId="${SPOTIFY_CLIENT_ID:-}"
+export Spotify__ClientSecret="${SPOTIFY_CLIENT_SECRET:-}"
+# Dev: Spotify's redirect must reach Vite on this pc. Add this URI to the Spotify app as well.
+export Spotify__RedirectUri="${SPOTIFY_DEV_REDIRECT_URI:-http://127.0.0.1:$FRONTEND_PORT/api/spotify/callback}"
 export Photos__Path="$(native_path "$ROOT/photos")"
 export ConnectionStrings__Default="Data Source=$(native_path "$ROOT/data")/$DB_FILE"
 export ASPNETCORE_URLS="http://localhost:$BACKEND_PORT"
@@ -153,6 +165,11 @@ for _ in $(seq 1 240); do
 done
 curl -s -o /dev/null --max-time 1 "http://localhost:$BACKEND_PORT/healthz" || fail "De backend start niet binnen 4 minuten."
 ok "Backend draait op http://localhost:$BACKEND_PORT (Swagger: /swagger)"
+
+if [[ $USE_MOCK == 1 && ${SEED_MOCK:-0} == 1 ]]; then
+  info "Voorbeeld-homes en -pagina's laden (opnieuw: node tools/mock-seed.mjs)"
+  node tools/mock-seed.mjs "http://localhost:$BACKEND_PORT" || printf '\033[1;31m! Voorbeelddata laden mislukt; de app start leeg.\033[0m\n'
+fi
 
 # ---------------------------------------------------------------- dev: frontend
 # Runs in the background too, so Ctrl+C (or closing the terminal) always reaches the cleanup above.

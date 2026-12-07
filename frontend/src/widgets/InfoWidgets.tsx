@@ -2,7 +2,7 @@ import { api } from '../api/rest'
 import type { CalendarEvent } from '../api/types'
 import { useNow, usePolling } from '../lib/hooks'
 import { dayName, weatherIcon, weatherLabel } from '../lib/weather'
-import { useSettings } from '../store/settings'
+import { useHasCalendars, useSettings } from '../store/settings'
 import type { WidgetProps } from './common'
 
 // ---------------------------------------------------------------- clock
@@ -92,7 +92,7 @@ export function upcomingEvents(events: CalendarEvent[], now: Date) {
 
 export function CalendarWidget({ widget }: WidgetProps) {
   const days = widget.config.days ?? 7
-  const hasCalendars = useSettings((s) => (s.settings?.calendars.length ?? 0) > 0)
+  const hasCalendars = useHasCalendars()
   const { data, error } = usePolling(hasCalendars ? () => api.calendar(days) : null, 5 * 60_000, [days, hasCalendars])
   const now = useNow(60_000)
 
@@ -115,7 +115,7 @@ export function CalendarWidget({ widget }: WidgetProps) {
           <section key={day}>
             <h4>{dayLabel(day, now)}</h4>
             {list.map((e, i) => (
-              <div key={i} className="agenda__item">
+              <div key={i} className={e.busy ? 'agenda__item agenda__item--busy' : 'agenda__item'}>
                 <span className="agenda__dot" style={{ background: e.color }} title={e.calendar} />
                 <span className="agenda__time">{e.allDay ? 'Hele dag' : new Date(e.start).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</span>
                 <span className="agenda__title">{e.title}{e.location && <small> · {e.location}</small>}</span>

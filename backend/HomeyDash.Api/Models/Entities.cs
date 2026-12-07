@@ -45,5 +45,6 @@ public static class WidgetTypes
 {
     public static readonly HashSet<string> All =
         ["Toggle", "Dimmer", "LightGroup","Thermostat", "Sensor", "FlowButton", "MoodButton", "NavTile", "Camera",
-         "Clock", "Weather", "Calendar", "Energy", "Notifications", "Media", "Timer", "Alarm", "Cover", "Slider", "Variable"];
+         "Clock", "Weather", "Calendar", "Energy", "Notifications", "Media", "Timer", "Alarm", "Cover", "Slider", "Variable",
+         "HouseStatus", "Rain", "EnergyPrice", "Waste"];
 }

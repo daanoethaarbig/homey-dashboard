@@ -1,9 +1,10 @@
 import { HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr'
-import type { CapabilityChange } from './types'
+import type { CapabilityChange, SpotifyPlayer } from './types'
 import { api } from './rest'
 import { useDevices } from '../store/devices'
 import { usePopup } from '../store/popup'
 import { useSettings } from '../store/settings'
+import { useSpotify } from '../store/spotify'
 
 /**
  * One SignalR connection for the whole app. After every (re)connect we load the full state snapshot,
@@ -17,13 +18,15 @@ const connection = new HubConnectionBuilder()
 
 connection.on('CapabilitiesChanged', (changes: CapabilityChange[]) => useDevices.getState().applyChanges(changes))
 connection.on('HomeyStatus', (online: boolean) => useDevices.getState().setHomeyOnline(online))
-connection.on('SettingsChanged', () => void useSettings.getState().load())
+connection.on('SettingsChanged', () => { void useSettings.getState().load(); void useSpotify.getState().load() })
+connection.on('SpotifyState', (p: SpotifyPlayer) => useSpotify.getState().setPlayer(p))
 // POST /api/display/popup (e.g. from a Homey flow): only wall screens show it.
 connection.on('ShowCamera', (p: { stream: string; seconds: number; title?: string | null }) => {
   if (useSettings.getState().kiosk) usePopup.getState().show({ stream: p.stream, seconds: p.seconds, title: p.title ?? undefined, sound: true })
 })
 
 async function loadSnapshot() {
+  void useSpotify.getState().load()
   try {
     const s = await api.state()
     useDevices.getState().replaceAll(s.devices, s.online)

@@ -18,8 +18,8 @@ public class SettingsController(SettingsStore store, IOptions<EditorOptions> edi
         if (CanSeeSecrets()) return s;
         return new AppSettings
         {
-            Screensaver = s.Screensaver, NightMode = s.NightMode, Weather = s.Weather, Popups = s.Popups,
-            Calendars = s.Calendars.Select(c => new CalendarSource { Name = c.Name, Color = c.Color, Url = "" }).ToList(),
+            Screensaver = s.Screensaver, NightMode = s.NightMode, Weather = s.Weather, Popups = s.Popups, EnergyPrice = s.EnergyPrice, Waste = new WasteSettings(),
+            Calendars = s.Calendars.Select(c => new CalendarSource { Name = c.Name, Color = c.Color, Display = c.Display, Url = "" }).ToList(),
         };
     }
 
@@ -31,6 +31,7 @@ public class SettingsController(SettingsStore store, IOptions<EditorOptions> edi
         settings.NightMode.Brightness = Math.Clamp(settings.NightMode.Brightness, 0.1, 1);
         if (!IsTime(settings.NightMode.Start) || !IsTime(settings.NightMode.End)) return BadRequest("Tijden als HH:mm");
         foreach (var p in settings.Popups) p.Seconds = Math.Clamp(p.Seconds, 5, 600);
+        settings.EnergyPrice.Markup = Math.Clamp(settings.EnergyPrice.Markup, -1, 2);
         store.Save(settings);
         await hub.Clients.All.SendAsync("SettingsChanged", ct); // every screen reloads its settings
         return settings;

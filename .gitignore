@@ -10,3 +10,7 @@ backend/HomeyDash.Api/wwwroot/
 .vscode/
 *.user
 photos/
+
+# Lokale werkplannen (niet publiceren)
+docs/superpowers/
+.superpowers/

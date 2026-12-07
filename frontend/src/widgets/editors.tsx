@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/rest'
-import type { CapabilityInfo, DeviceInfo, InsightLog, WidgetConfig } from '../api/types'
+import type { CapabilityInfo, ChartSeries, DeviceInfo, InsightLog, WidgetConfig } from '../api/types'
 import { RESOLUTIONS } from './EnergyWidget'
+import { axesFor, MAX_SERIES, seriesOf, SERIES_COLORS } from '../lib/series'
 import { useDashboards } from '../store/dashboards'
 import { frameUrl, useCameras } from '../store/cameras'
 import { useDevices } from '../store/devices'
+import { SpotifyMediaEditor } from './SpotifyEditor'
 
 export interface EditorProps {
   config: WidgetConfig
@@ -257,7 +259,7 @@ export function CalendarEditor({ config, onChange }: EditorProps) {
       <span>Aantal dagen vooruit</span>
       <input type="number" min={1} max={31} value={config.days ?? 7} onChange={(e) => onChange({ ...config, days: Math.max(1, Math.min(31, Number(e.target.value) || 7)) })} />
     </label>
-    <p className="muted">Agenda's (iCal-links) voeg je toe bij <Link to="/instellingen">Instellingen</Link>.</p>
+    <p className="muted">Agenda's voeg je toe bij <Link to="/instellingen/agendas">Agenda's</Link> (Google, Outlook of een iCal-link).</p>
   </>
 }
 
@@ -273,34 +275,66 @@ export function NotificationsEditor({ config, onChange }: EditorProps) {
 export function EnergyEditor({ config, onChange }: EditorProps) {
   const [logs, setLogs] = useState<InsightLog[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [unitError, setUnitError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   useEffect(() => { api.insightLogs().then(setLogs).catch((e: Error) => setError(e.message)) }, [])
   const q = query.toLowerCase()
   const shown = (logs ?? []).filter((l) => !q || `${l.ownerName} ${l.title}`.toLowerCase().includes(q))
   const groups = new Map<string, InsightLog[]>()
   for (const l of shown) groups.set(l.ownerName ?? 'Overig', [...(groups.get(l.ownerName ?? 'Overig') ?? []), l])
-  const value = config.logUri && config.logId ? `${config.logUri}|${config.logId}` : ''
+  const series = seriesOf(config)
 
-  return <>
-    <label className="field">
-      <span>Zoeken</span>
-      <input placeholder="bijv. vermogen, energie, temperatuur" value={query} onChange={(e) => setQuery(e.target.value)} />
-    </label>
-    <label className="field">
-      <span>Insights-log {error && <em className="error">({error})</em>}{!logs && !error && <em> (laden…)</em>}</span>
-      <select value={value} onChange={(e) => {
-        const log = logs?.find((l) => `${l.uri}|${l.id}` === e.target.value)
-        onChange({ ...config, logUri: log?.uri, logId: log?.id, logTitle: log ? `${log.ownerName ? log.ownerName + ' · ' : ''}${log.title}` : undefined, units: log?.units ?? undefined })
-      }}>
+  /** Stores the lines in `series` (the legacy single-log fields are cleared); refuses a third unit. */
+  const setSeries = (next: ChartSeries[]) => {
+    const axes = axesFor(next)
+    if ('error' in axes) { setUnitError(axes.error); return }
+    setUnitError(null)
+    onChange({ ...config, series: next, logUri: undefined, logId: undefined, logTitle: undefined, units: undefined })
+  }
+  const toSeries = (log: InsightLog): ChartSeries =>
+    ({ logUri: log.uri, logId: log.id, title: `${log.ownerName ? log.ownerName + ' · ' : ''}${log.title}`, units: log.units ?? undefined })
+  const pick = (i: number, value: string) => {
+    const log = logs?.find((l) => `${l.uri}|${l.id}` === value)
+    if (!log) return
+    setSeries(i < series.length ? series.map((s, j) => (j === i ? toSeries(log) : s)) : [...series, toSeries(log)])
+  }
+  const select = (i: number, s: ChartSeries | null) => {
+    const value = s ? `${s.logUri}|${s.logId}` : ''
+    return (
+      <select value={value} onChange={(e) => pick(i, e.target.value)}>
         <option value="">— kies —</option>
-        {value && !shown.some((l) => `${l.uri}|${l.id}` === value) && <option value={value}>{config.logTitle ?? config.logId}</option>}
+        {value && !shown.some((l) => `${l.uri}|${l.id}` === value) && <option value={value}>{s!.title}</option>}
         {[...groups.entries()].map(([owner, ls]) => (
           <optgroup key={owner} label={owner}>
             {ls.map((l) => <option key={`${l.uri}|${l.id}`} value={`${l.uri}|${l.id}`}>{l.title}{l.units ? ` (${l.units})` : ''}</option>)}
           </optgroup>
         ))}
       </select>
+    )
+  }
+
+  return <>
+    <label className="field">
+      <span>Zoeken</span>
+      <input placeholder="bijv. vermogen, energie, temperatuur" value={query} onChange={(e) => setQuery(e.target.value)} />
     </label>
+    <div className="field">
+      <span>Lijnen (Insights-logs, max {MAX_SERIES}) {error && <em className="error">({error})</em>}{!logs && !error && <em> (laden…)</em>}</span>
+      {series.map((s, i) => (
+        <div key={i} className="row-edit">
+          <i className="series-dot" style={{ background: s.color ?? SERIES_COLORS[i % SERIES_COLORS.length] }} />
+          {select(i, s)}
+          <button className="icon-btn" aria-label="Lijn verwijderen" onClick={() => setSeries(series.filter((_, j) => j !== i))}>✕</button>
+        </div>
+      ))}
+      {series.length < MAX_SERIES && (
+        <div className="row-edit">
+          <span className="muted">{series.length ? '+ lijn' : 'Lijn'}</span>
+          {select(series.length, null)}
+        </div>
+      )}
+      {unitError && <em className="error">{unitError}</em>}
+    </div>
     <label className="field">
       <span>Periode</span>
       <select value={config.resolution ?? 'today'} onChange={(e) => onChange({ ...config, resolution: e.target.value })}>
@@ -316,7 +350,17 @@ const isSetableNumber = (c: CapabilityInfo) => c.setable && c.type === 'number'
 const deviceWithSetableNumber = (d: DeviceInfo) => d.capabilities.some(isSetableNumber)
 
 export function MediaEditor(p: EditorProps) {
-  return <DevicePicker {...p} filter={deviceIsSpeaker} />
+  const source = p.config.source ?? 'homey'
+  return <>
+    <label className="field">
+      <span>Bron</span>
+      <select value={source} onChange={(e) => p.onChange({ ...p.config, source: e.target.value === 'spotify' ? 'spotify' : undefined })}>
+        <option value="homey">Speaker in Homey (bediening via Homey)</option>
+        <option value="spotify">Spotify (elke Spotify Connect-speaker)</option>
+      </select>
+    </label>
+    {source === 'spotify' ? <SpotifyMediaEditor {...p} /> : <DevicePicker {...p} filter={deviceIsSpeaker} />}
+  </>
 }
 
 export function CoverEditor(p: EditorProps) {

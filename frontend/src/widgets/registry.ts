@@ -17,6 +17,10 @@ import { CalendarWidget, ClockWidget, NotificationsWidget, WeatherWidget } from 
 import { EnergyWidget } from './EnergyWidget'
 import { CoverWidget, MediaWidget, SliderWidget, VariableWidget } from './ControlWidgets'
 import { AlarmWidget, TimerWidget } from './TimerWidgets'
+import { HouseStatusWidget } from './HouseStatusWidget'
+import { RainWidget } from './RainWidget'
+import { EnergyPriceWidget } from './EnergyPriceWidget'
+import { WasteWidget } from './WasteWidget'
 
 export interface WidgetDefinition {
   label: string
@@ -49,6 +53,10 @@ export const widgetRegistry: Record<WidgetType, WidgetDefinition> = {
   Timer:         { label: 'Timer',       icon: '⏲️', component: TimerWidget,         editor: NoEditor,            defaultSize: { w: 4, h: 3 }, minSize: { w: 3, h: 2 } },
   Alarm:         { label: 'Wekker',      icon: '⏰', component: AlarmWidget,         editor: NoEditor,            defaultSize: { w: 3, h: 3 }, minSize: { w: 2, h: 2 } },
   NavTile:       { label: 'Navigatie',   icon: '➡️', component: NavTileWidget,       editor: NavEditor,           defaultSize: { w: 2, h: 1 } },
+  HouseStatus:   { label: 'Huisstatus',  icon: '🏠', component: HouseStatusWidget,   editor: NoEditor,            defaultSize: { w: 4, h: 3 }, minSize: { w: 3, h: 2 } },
+  Rain:          { label: 'Buienradar',  icon: '🌧', component: RainWidget,          editor: NoEditor,            defaultSize: { w: 4, h: 2 }, minSize: { w: 3, h: 2 } },
+  EnergyPrice:   { label: 'Stroomprijs', icon: '💶', component: EnergyPriceWidget,   editor: NoEditor,            defaultSize: { w: 6, h: 3 }, minSize: { w: 4, h: 2 } },
+  Waste:         { label: 'Afval',       icon: '🗑', component: WasteWidget,         editor: NoEditor,            defaultSize: { w: 3, h: 2 }, minSize: { w: 2, h: 2 } },
 }
 
 export const widgetTypes = Object.keys(widgetRegistry) as WidgetType[]

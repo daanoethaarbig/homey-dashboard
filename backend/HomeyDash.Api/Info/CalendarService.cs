@@ -6,14 +6,12 @@ using Ical.Net.DataTypes;
 namespace HomeyDash.Api.Info;
 
 /// <summary>Start/End: ISO UTC for timed events, "yyyy-MM-dd" for all-day events (End exclusive).</summary>
-public record CalendarEventDto(string Title, string Start, string End, bool AllDay, string? Location, string Calendar, string Color);
+public record CalendarEventDto(string Title, string Start, string End, bool AllDay, string? Location, string Calendar, string Color, bool Busy = false);
 public record CalendarDto(List<CalendarEventDto> Events, List<string> Errors);
 
 /// <summary>Reads private iCal links (e.g. Google Calendar "secret address in iCal format"). Cached 5 minutes per link.</summary>
-public class CalendarService(HttpClient http, SettingsStore settings, ILogger<CalendarService> log)
+public class CalendarService(IcalLoader ical, SettingsStore settings, GoogleCalendarClient google, MicrosoftCalendarClient microsoft, ILogger<CalendarService> log)
 {
-    private readonly Dictionary<string, (DateTimeOffset At, Calendar Cal)> _cache = new();
-    private readonly SemaphoreSlim _gate = new(1, 1);
 
     public async Task<CalendarDto> GetAsync(int days, CancellationToken ct)
     {
@@ -28,19 +26,8 @@ public class CalendarService(HttpClient http, SettingsStore settings, ILogger<Ca
         {
             try
             {
-                var cal = await LoadAsync(src.Url, ct);
-                foreach (var o in cal.GetOccurrences(from).TakeWhileBefore(until))
-                {
-                    if (o.Source is not CalendarEvent e) continue;
-                    var start = o.Period.StartTime;
-                    var end = o.Period.EffectiveEndTime ?? start;
-                    var allDay = !start.HasTime;
-                    events.Add(new CalendarEventDto(
-                        string.IsNullOrWhiteSpace(e.Summary) ? "(geen titel)" : e.Summary,
-                        allDay ? start.Date.ToString("yyyy-MM-dd") : start.AsUtc.ToString("o"),
-                        allDay ? end.Date.ToString("yyyy-MM-dd") : end.AsUtc.ToString("o"),
-                        allDay, e.Location, src.Name, src.Color));
-                }
+                var cal = await ical.LoadAsync(src.Url, ct);
+                events.AddRange(FromIcal(cal, src, from, until));
             }
             catch (Exception ex)
             {
@@ -48,22 +35,34 @@ public class CalendarService(HttpClient http, SettingsStore settings, ILogger<Ca
                 errors.Add($"{src.Name}: {ex.Message}");
             }
         }
-        return new CalendarDto(events.OrderBy(e => e.Start, StringComparer.Ordinal).Take(200).ToList(), errors);
+        // Google Agenda accounts connected with OAuth (see GoogleController).
+        var (googleEvents, googleErrors) = await google.GetEventsAsync(from.AsUtc, until.AsUtc, ct);
+        events.AddRange(googleEvents);
+        errors.AddRange(googleErrors);
+
+        // Outlook accounts after Google: this order decides who wins when duplicates are merged.
+        var (microsoftEvents, microsoftErrors) = await microsoft.GetEventsAsync(from.AsUtc, until.AsUtc, ct);
+        events.AddRange(microsoftEvents);
+        errors.AddRange(microsoftErrors);
+
+        return new CalendarDto(CalendarEvents.Finish(events), errors);
     }
 
-    private async Task<Calendar> LoadAsync(string url, CancellationToken ct)
+    public static IEnumerable<CalendarEventDto> FromIcal(Calendar cal, CalendarSource src, CalDateTime from, CalDateTime until)
     {
-        await _gate.WaitAsync(ct);
-        try
+        foreach (var o in cal.GetOccurrences(from).TakeWhileBefore(until))
         {
-            if (_cache.TryGetValue(url, out var c) && DateTimeOffset.UtcNow - c.At < TimeSpan.FromMinutes(5)) return c.Cal;
-            // webcal:// is just https with another name.
-            var fetchUrl = url.StartsWith("webcal://", StringComparison.OrdinalIgnoreCase) ? "https://" + url[9..] : url;
-            var text = await http.GetStringAsync(fetchUrl, ct);
-            var cal = Calendar.Load(text) ?? throw new InvalidDataException("Geen geldige iCal-agenda");
-            _cache[url] = (DateTimeOffset.UtcNow, cal);
-            return cal;
+            if (o.Source is not CalendarEvent e) continue;
+            var start = o.Period.StartTime;
+            var end = o.Period.EffectiveEndTime ?? start;
+            var allDay = !start.HasTime;
+            var priv = string.Equals(e.Class, "PRIVATE", StringComparison.OrdinalIgnoreCase)
+                       || string.Equals(e.Class, "CONFIDENTIAL", StringComparison.OrdinalIgnoreCase);
+            yield return new CalendarEventDto(
+                string.IsNullOrWhiteSpace(e.Summary) ? "(geen titel)" : e.Summary,
+                allDay ? start.Date.ToString("yyyy-MM-dd") : start.AsUtc.ToString("o"),
+                allDay ? end.Date.ToString("yyyy-MM-dd") : end.AsUtc.ToString("o"),
+                allDay, e.Location, src.Name, src.Color, CalendarEvents.IsBusy(src.Display, priv));
         }
-        finally { _gate.Release(); }
     }
 }

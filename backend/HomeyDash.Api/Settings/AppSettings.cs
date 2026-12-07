@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace HomeyDash.Api.Settings;
 
@@ -10,6 +11,8 @@ public class AppSettings
     public WeatherSettings Weather { get; set; } = new();
     public List<CalendarSource> Calendars { get; set; } = [];
     public List<PopupRule> Popups { get; set; } = [];
+    public EnergyPriceSettings EnergyPrice { get; set; } = new();
+    public WasteSettings Waste { get; set; } = new();
 }
 
 public class ScreensaverSettings
@@ -29,6 +32,18 @@ public class NightModeSettings
     public double Brightness { get; set; } = 0.35;
 }
 
+/// <summary>Added to the market price (incl. btw): energiebelasting + inkoopvergoeding, in €/kWh. 0 = bare market price.</summary>
+public class EnergyPriceSettings
+{
+    public double Markup { get; set; }
+}
+
+public class WasteSettings
+{
+    /// <summary>iCal link of the afvalkalender. Hidden from viewers without the editor PIN.</summary>
+    public string CalendarUrl { get; set; } = "";
+}
+
 public class WeatherSettings
 {
     public double? Latitude { get; set; }
@@ -42,6 +57,8 @@ public class CalendarSource
     /// <summary>Private iCal address. Hidden from viewers without the editor PIN.</summary>
     public string Url { get; set; } = "";
     public string Color { get; set; } = "#f5b942";
+    /// <summary>"full" = title and location; "busy" = only "Bezet".</summary>
+    public CalendarDisplay Display { get; set; } = CalendarDisplay.Full;
 }
 
 /// <summary>Opens a camera full screen when a capability (or a Homey variable: deviceId "var:&lt;id&gt;") becomes true.</summary>
@@ -95,3 +112,8 @@ public class SettingsStore
         }
     }
 }
+
+public class CamelCaseEnumConverter<T>() : JsonStringEnumConverter<T>(JsonNamingPolicy.CamelCase) where T : struct, Enum;
+
+[JsonConverter(typeof(CamelCaseEnumConverter<CalendarDisplay>))]
+public enum CalendarDisplay { Full, Busy }

@@ -51,15 +51,40 @@ builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(connectionString));
 var dataDir = Path.GetDirectoryName(Path.GetFullPath(dbFile)) ?? ".";
 builder.Services.AddSingleton(new SettingsStore(dataDir));
 builder.Services.AddHttpClient<WeatherService>(c => c.Timeout = TimeSpan.FromSeconds(10));
-builder.Services.AddHttpClient<CalendarService>(c =>
+builder.Services.AddHttpClient<IcalLoader>(c =>
 {
     c.Timeout = TimeSpan.FromSeconds(20);
     c.DefaultRequestHeaders.UserAgent.ParseAdd("HomeyDash/1.0");
 });
 builder.Services.AddSingleton<WeatherService>(sp => ActivatorUtilities.CreateInstance<WeatherService>(sp,
     sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(WeatherService))));
-builder.Services.AddSingleton<CalendarService>(sp => ActivatorUtilities.CreateInstance<CalendarService>(sp,
-    sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(CalendarService))));
+builder.Services.AddHttpClient<RainService>(c => c.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddSingleton<RainService>(sp => ActivatorUtilities.CreateInstance<RainService>(sp,
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(RainService))));
+builder.Services.AddHttpClient<EnergyPriceService>(c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton<EnergyPriceService>(sp => ActivatorUtilities.CreateInstance<EnergyPriceService>(sp,
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(EnergyPriceService))));
+builder.Services.Configure<GoogleOptions>(builder.Configuration.GetSection("Google"));
+builder.Services.AddSingleton(new GoogleStore(dataDir));
+builder.Services.AddHttpClient<GoogleCalendarClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddSingleton<GoogleCalendarClient>(sp => ActivatorUtilities.CreateInstance<GoogleCalendarClient>(sp,
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(GoogleCalendarClient))));
+builder.Services.Configure<MicrosoftOptions>(builder.Configuration.GetSection("Microsoft"));
+builder.Services.AddSingleton(new MicrosoftStore(dataDir));
+builder.Services.AddHttpClient<MicrosoftCalendarClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddSingleton<MicrosoftCalendarClient>(sp => ActivatorUtilities.CreateInstance<MicrosoftCalendarClient>(sp,
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(MicrosoftCalendarClient))));
+builder.Services.AddSingleton<IcalLoader>(sp => ActivatorUtilities.CreateInstance<IcalLoader>(sp,
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IcalLoader))));
+builder.Services.AddSingleton<CalendarService>();
+builder.Services.AddSingleton<WasteService>();
+builder.Services.Configure<SpotifyOptions>(builder.Configuration.GetSection("Spotify"));
+builder.Services.AddSingleton(new SpotifyStore(dataDir));
+builder.Services.AddHttpClient<SpotifyClient>(c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton<SpotifyClient>(sp => ActivatorUtilities.CreateInstance<SpotifyClient>(sp,
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(SpotifyClient))));
+builder.Services.AddSingleton<SpotifyPoller>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<SpotifyPoller>());
 builder.Services.Configure<PhotoOptions>(builder.Configuration.GetSection("Photos"));
 
 // ---------- Web ----------
@@ -94,17 +119,26 @@ app.MapFallbackToFile("index.html");                     // React routes like /d
 
 app.Run();
 
-/// <summary>Homey errors become 502 Bad Gateway with the reason, instead of a generic 500.</summary>
+/// <summary>Homey and Spotify errors become a status code with the reason (Homey: 502), instead of a generic 500.</summary>
 internal class HomeyExceptionHandler(IProblemDetailsService problems) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext ctx, Exception ex, CancellationToken ct)
     {
-        if (ex is not HomeyException hex) return false;
-        ctx.Response.StatusCode = StatusCodes.Status502BadGateway;
+        var spotifyPath = ctx.Request.Path.StartsWithSegments("/api/spotify");
+        var (title, status, detail) = ex switch
+        {
+            HomeyException => ("Homey request failed", StatusCodes.Status502BadGateway, ex.Message),
+            SpotifyException s => ("Spotify request failed", s.Status, ex.Message),
+            HttpRequestException or TaskCanceledException when spotifyPath
+                => ("Spotify request failed", StatusCodes.Status502BadGateway, "Spotify is niet bereikbaar."),
+            _ => ((string?)null, 0, ""),
+        };
+        if (title == null) return false;
+        ctx.Response.StatusCode = status;
         return await problems.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = ctx,
-            ProblemDetails = { Title = "Homey request failed", Detail = hex.Message, Status = 502 }
+            ProblemDetails = { Title = title, Detail = detail, Status = status }
         });
     }
 }

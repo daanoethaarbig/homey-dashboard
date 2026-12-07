@@ -1,18 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { api } from '../api/rest'
 import type { CapValue } from '../api/types'
 import { setCapability, useCapability, useDeviceInfo, useDevices } from '../store/devices'
 import { Tile, formatValue, useAction, type WidgetProps } from './common'
-
-/** Local value while dragging a slider; commits on release. */
-function useSliderDraft() {
-  const [draft, setDraft] = useState<number | null>(null)
-  return { draft, setDraft }
-}
+import { SpotifyMediaWidget } from './SpotifyWidget'
+import { useLiveSlider } from './useLiveSlider'
 
 // ---------------------------------------------------------------- media (speakers)
 
-export function MediaWidget({ widget, editing }: WidgetProps) {
+export function MediaWidget(props: WidgetProps) {
+  return props.widget.config.source === 'spotify' ? <SpotifyMediaWidget {...props} /> : <HomeyMediaWidget {...props} />
+}
+
+function HomeyMediaWidget({ widget, editing }: WidgetProps) {
   const { deviceId, icon } = widget.config
   const device = useDeviceInfo(deviceId)
   const playing = useCapability(deviceId, 'speaker_playing')
@@ -21,9 +21,9 @@ export function MediaWidget({ widget, editing }: WidgetProps) {
   const volume = useCapability(deviceId, 'volume_set')
   const has = (c: string) => device?.capabilities.some((x) => x.id === c) ?? false
   const { status, error, run } = useAction()
-  const { draft, setDraft } = useSliderDraft()
-  const set = (cap: string, value: CapValue) => deviceId && run(() => setCapability(deviceId, cap, value))
-  const vol = draft ?? (typeof volume === 'number' ? volume : 0)
+  const set = (cap: string, value: CapValue) => deviceId ? run(() => setCapability(deviceId, cap, value)) : Promise.resolve()
+  const slider = useLiveSlider((v) => set('volume_set', v))
+  const vol = slider.draft ?? (typeof volume === 'number' ? volume : 0)
 
   return (
     <Tile icon={icon ?? '🎵'} title={widget.title || device?.name || 'Speaker'} status={status} active={playing === true}
@@ -44,9 +44,7 @@ export function MediaWidget({ widget, editing }: WidgetProps) {
       </div>
       {has('volume_set') && (
         <input className="slider" type="range" min={0} max={1} step={0.01} value={vol} disabled={editing} aria-label="Volume"
-          onChange={(e) => setDraft(Number(e.target.value))}
-          onPointerUp={(e) => { setDraft(null); set('volume_set', Number((e.target as HTMLInputElement).value)) }}
-          onKeyUp={(e) => { setDraft(null); set('volume_set', Number((e.target as HTMLInputElement).value)) }} />
+          {...slider.handlers} />
       )}
     </Tile>
   )
@@ -66,9 +64,9 @@ export function CoverWidget({ widget, editing }: WidgetProps) {
   const state = useCapability(deviceId, 'windowcoverings_state')
   const has = (c: string) => device?.capabilities.some((x) => x.id === c) ?? false
   const { status, error, run } = useAction()
-  const { draft, setDraft } = useSliderDraft()
-  const pos = draft ?? (typeof position === 'number' ? position : null)
-  const set = (cap: string, value: CapValue) => deviceId && run(() => setCapability(deviceId, cap, value))
+  const set = (cap: string, value: CapValue) => deviceId ? run(() => setCapability(deviceId, cap, value)) : Promise.resolve()
+  const slider = useLiveSlider((v) => set('windowcoverings_set', v), 300)
+  const pos = slider.draft ?? (typeof position === 'number' ? position : null)
   // windowcoverings_state: up / idle / down. Without it, buttons fall back to the position (1 = open, 0 = closed).
   const move = (dir: 'up' | 'idle' | 'down') => has('windowcoverings_state')
     ? set('windowcoverings_state', dir)
@@ -85,9 +83,7 @@ export function CoverWidget({ widget, editing }: WidgetProps) {
       </div>
       {has('windowcoverings_set') && widget.h >= 3 && (
         <input className="slider" type="range" min={0} max={1} step={0.01} value={pos ?? 0} disabled={editing} aria-label="Positie"
-          onChange={(e) => setDraft(Number(e.target.value))}
-          onPointerUp={(e) => { setDraft(null); set('windowcoverings_set', Number((e.target as HTMLInputElement).value)) }}
-          onKeyUp={(e) => { setDraft(null); set('windowcoverings_set', Number((e.target as HTMLInputElement).value)) }} />
+          {...slider.handlers} />
       )}
     </Tile>
   )
@@ -101,19 +97,16 @@ export function SliderWidget({ widget, editing }: WidgetProps) {
   const cap = device?.capabilities.find((c) => c.id === capability)
   const value = useCapability(deviceId, capability)
   const { status, error, run } = useAction()
-  const { draft, setDraft } = useSliderDraft()
+  const slider = useLiveSlider((v) => deviceId && capability ? run(() => setCapability(deviceId, capability, v)) : Promise.resolve())
   const min = cap?.min ?? 0, max = cap?.max ?? 1, step = cap?.step ?? (max - min <= 1 ? 0.01 : 1)
-  const current = draft ?? (typeof value === 'number' ? value : min)
-  const commit = (v: number) => { setDraft(null); if (deviceId && capability) void run(() => setCapability(deviceId, capability, v)) }
+  const current = slider.draft ?? (typeof value === 'number' ? value : min)
 
   return (
     <Tile icon={icon ?? '🎚️'} title={widget.title || device?.name || 'Schuif'} status={status}
       value={formatValue(current, cap, capability)} subtitle={error ?? cap?.title} unavailable={device ? !device.available : false}>
       <input className="slider" type="range" min={min} max={max} step={step} value={current} disabled={editing || !capability}
         aria-label={cap?.title ?? 'Waarde'}
-        onChange={(e) => setDraft(Number(e.target.value))}
-        onPointerUp={(e) => commit(Number((e.target as HTMLInputElement).value))}
-        onKeyUp={(e) => commit(Number((e.target as HTMLInputElement).value))} />
+        {...slider.handlers} />
     </Tile>
   )
 }

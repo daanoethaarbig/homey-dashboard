@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import type { Dashboard, Page } from '../api/types'
 import { api } from '../api/rest'
 import { useDashboards } from '../store/dashboards'
+import { NewPageDialog } from './NewPageDialog'
 
 interface Props {
   dashboard: Dashboard
@@ -25,10 +26,9 @@ export function ManagePanel({ dashboard, page, onPageChanged, onClose }: Props) 
   }
 
   // ----- pages -----
-  const addPage = () => act(async () => {
-    const name = prompt('Naam van de nieuwe pagina?')?.trim()
-    if (!name) return
-    const p = await api.createPage(dashboard.id, name)
+  const [newPageOpen, setNewPageOpen] = useState(false)
+  const pageCreated = (p: Page) => act(async () => {
+    setNewPageOpen(false)
     await reload()
     navigate(`/d/${dashboard.slug}/${p.slug}/edit`)
   })
@@ -84,7 +84,7 @@ export function ManagePanel({ dashboard, page, onPageChanged, onClose }: Props) 
     if (!confirm(`Dashboard "${dashboard.name}" met alle pagina's verwijderen?`)) return
     await api.deleteDashboard(dashboard.id)
     await reload()
-    navigate('/')
+    navigate('/d')
   })
 
   // ----- export / import -----
@@ -93,7 +93,7 @@ export function ManagePanel({ dashboard, page, onPageChanged, onClose }: Props) 
     if (!confirm('Dit vervangt ALLE dashboards, pagina\'s en widgets door de inhoud van het bestand. Doorgaan?')) return
     await api.importConfig(json)
     await reload()
-    navigate('/')
+    navigate('/d')
   })
 
   return (
@@ -117,7 +117,10 @@ export function ManagePanel({ dashboard, page, onPageChanged, onClose }: Props) 
               {[4, 6, 8, 10, 12, 16, 24].map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
-          <button className="btn" onClick={addPage}>＋ Nieuwe pagina</button>
+          <button className="btn" onClick={() => setNewPageOpen(true)}>＋ Nieuwe pagina</button>
+          {newPageOpen && (
+            <NewPageDialog dashboardId={dashboard.id} onCreated={(p) => void pageCreated(p)} onClose={() => setNewPageOpen(false)} />
+          )}
         </section>
 
         <section>
