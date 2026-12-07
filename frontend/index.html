@@ -14,6 +14,18 @@
     <!-- Home-screen app on iPad: content runs under the status bar (the top bar pads for it) -->
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Homey Dashboard</title>
+    <!-- Old Safari (iOS 12) ignores `gap` in flexbox: the CSS then spaces children with margins instead -->
+    <script>
+      (function () {
+        var d = document.createElement('div')
+        d.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute'
+        d.appendChild(document.createElement('div'))
+        d.appendChild(document.createElement('div'))
+        document.documentElement.appendChild(d)
+        if (d.scrollHeight !== 1) document.documentElement.className += ' no-flex-gap'
+        d.parentNode.removeChild(d)
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
