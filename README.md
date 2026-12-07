@@ -145,6 +145,8 @@ Niet doorzetten op je router. Voor toegang van buiten: Tailscale/WireGuard.
 
 **iPad schermvullend**: open de app in Safari → Deel-knop → **Zet op beginscherm**. Staat daar een schakelaar *Open als webapp*, laat die aan.
 Open het dashboard daarna **altijd via dat icoon**, niet via Safari. Alleen dan zijn er geen adresbalk en tabbladen. Vergrendel het zo nodig met Begeleide toegang (Instellingen → Toegankelijkheid).
+**Oude iPad (iOS 12 en ouder dan Safari 16.4)**: die krijgt vanzelf een omgezette versie van het dashboard. Die bestaat alleen in de build (Docker of `npm run build`), niet op de ontwikkelserver op poort 5173: test zo'n iPad dus via poort 8080 of `npx vite preview --host` (poort 4173). Start het dashboard niet, dan staat na 10 seconden de foutmelding op het scherm.
+
 In een gewone Safari-tab staat er een ⛶-knop in de bovenbalk voor volledig scherm. Safari laat dat los zodra je de pagina herlaadt of de iPad vergrendelt.
 
 **Als app installeren (gratis, zonder app store)**: het dashboard is een PWA. Na installatie opent het met een eigen icoon, schermvullend en zonder adresbalk.
