@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent, type PointerEvent, type TouchEvent } from 'react'
 
 /**
  * A slider that already acts while you drag it, not only on release.
@@ -67,6 +67,9 @@ export function useLiveSlider(send: (v: number) => Promise<unknown>, intervalMs 
       onChange: (e: ChangeEvent<HTMLInputElement>) => change(Number(e.target.value)),
       onPointerUp: (e: PointerEvent<HTMLInputElement>) => release(target(e)),
       onPointerCancel: (e: PointerEvent<HTMLInputElement>) => release(target(e)),
+      // Old Safari (iOS 12) has no pointer events; a second release after pointerup is harmless.
+      onTouchEnd: (e: TouchEvent<HTMLInputElement>) => release(target(e)),
+      onTouchCancel: (e: TouchEvent<HTMLInputElement>) => release(target(e)),
       onKeyUp: (e: KeyboardEvent<HTMLInputElement>) => release(target(e)),
       onBlur: (e: FocusEvent<HTMLInputElement>) => release(target(e)),
     },
