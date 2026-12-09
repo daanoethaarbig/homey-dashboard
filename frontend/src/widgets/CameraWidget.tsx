@@ -36,7 +36,7 @@ export function CameraWidget({ widget, editing }: WidgetProps) {
   else if (!stream) body = <div className="camera__msg">Kies een camera</div>
   else if (editing) body = <img className="camera__media" src={frameUrl(base, stream)} alt="" draggable={false} />
   // Only one stream per camera at a time: the tile pauses while fullscreen is open.
-  else if (visible && !fullscreen) body = <iframe className="camera__media" src={streamUrl(base, stream)} title={title} allow="autoplay; fullscreen" />
+  else if (visible && !fullscreen) body = <iframe className="camera__media" src={streamUrl(base, stream, info.streams)} title={title} allow="autoplay; fullscreen" />
   else body = <div className="camera__msg">⏸</div>
 
   return (
@@ -48,7 +48,7 @@ export function CameraWidget({ widget, editing }: WidgetProps) {
       )}
       {fullscreen && base && stream && createPortal(
         <div className="camera-full" onClick={() => setFullscreen(false)}>
-          <iframe className="camera-full__media" src={streamUrl(base, stream)} title={title} allow="autoplay; fullscreen" />
+          <iframe className="camera-full__media" src={streamUrl(base, stream, info.streams)} title={title} allow="autoplay; fullscreen" />
           <button className="icon-btn camera-full__close" aria-label="Sluiten">✕</button>
           <div className="camera-full__title">{title}</div>
         </div>,

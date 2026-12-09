@@ -176,6 +176,7 @@ Zet `GO2RTC_URL` in `.env`, bijvoorbeeld `http://192.168.1.70:1984`. Gebruik het
 de video gaat rechtstreeks van go2rtc naar de browser, niet via de backend. De backend vraagt alleen `GET /api/streams` op voor de keuzelijst (`GET /api/cameras`).
 
 - WebRTC heeft ook go2rtc's WebRTC-poort nodig (standaard 8555). Werkt dat niet, dan valt go2rtc terug op MSE via de websocket.
+- **Oude iPad (iOS 12) als app op het beginscherm** start video niet vanzelf (je ziet een afspeelknop). Geef zo'n camera in go2rtc een MJPEG-broertje, dan pakt het dashboard daar vanzelf die: `deurcamera_mjpeg: ffmpeg:deurcamera#video=mjpeg` (go2rtc heeft daarvoor ffmpeg nodig).
 - Elke live tegel is een eigen videostream die de tablet moet decoderen. Op een oudere tablet zijn 2–4 camera's per pagina een redelijke grens.
 - Niet getest tegen een echte go2rtc. Wel bekend: `/api/streams`, `/api/frame.jpeg?src=` en `/stream.html?src=&mode=`.
 

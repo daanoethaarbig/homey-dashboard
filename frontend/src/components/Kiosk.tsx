@@ -166,7 +166,7 @@ function PopupLayer() {
       <div className="popup__title">{popup.title ?? popup.stream}</div>
       <button className="icon-btn popup__close" onClick={close} aria-label="Sluiten">✕</button>
       {info?.baseUrl
-        ? <iframe className="popup__media" src={streamUrl(info.baseUrl, popup.stream)} title={popup.title ?? popup.stream} allow="autoplay; fullscreen" />
+        ? <iframe className="popup__media" src={streamUrl(info.baseUrl, popup.stream, info.streams)} title={popup.title ?? popup.stream} allow="autoplay; fullscreen" />
         : <div className="center muted">{info ? 'go2rtc is niet ingesteld' : 'Laden…'}</div>}
     </div>
   )

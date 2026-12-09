@@ -15,6 +15,7 @@ interface Props {
 }
 
 const MOBILE_BREAKPOINT = 600
+const HAS_POINTER_EVENTS = typeof window !== 'undefined' && 'PointerEvent' in window
 
 export function Grid({ widgets, columns, editing, selectedId, onSelect, onLayoutChange }: Props) {
   const { width, containerRef, mounted } = useContainerWidth()
@@ -42,17 +43,27 @@ export function Grid({ widgets, columns, editing, selectedId, onSelect, onLayout
     if (changed.length) onLayoutChange(next.map((l) => ({ id: Number(l.i), x: l.x, y: l.y, w: l.w, h: l.h })))
   }
 
+  const tapStart = (id: number, p: { clientX: number; clientY: number }) => { tap.current = { id, x: p.clientX, y: p.clientY } }
+  const tapEnd = (id: number, p: { clientX: number; clientY: number }) => {
+    const t = tap.current
+    tap.current = null
+    if (t?.id === id && Math.hypot(p.clientX - t.x, p.clientY - t.y) < 8) onSelect(id)
+  }
+
   const render = (w: Widget) => {
     const def = widgetRegistry[w.type]
     const Component = def?.component
+    // Old Safari (iOS 12) has no pointer events: there the same tap is read from touch events.
+    // Capture props, because react-draggable clones the item with its own onTouchEnd, which would replace ours.
+    const tapHandlers = !editing ? {} : HAS_POINTER_EVENTS
+      ? { onPointerDown: (e: React.PointerEvent) => tapStart(w.id, e), onPointerUp: (e: React.PointerEvent) => tapEnd(w.id, e) }
+      : {
+          onTouchStartCapture: (e: React.TouchEvent) => tapStart(w.id, e.touches[0]),
+          onTouchEndCapture: (e: React.TouchEvent) => tapEnd(w.id, e.changedTouches[0]),
+        }
     return (
       <div key={w.id} className={`grid-item ${editing ? 'grid-item--editing' : ''} ${selectedId === w.id ? 'grid-item--selected' : ''}`}
-        onPointerDown={editing ? (e) => { tap.current = { id: w.id, x: e.clientX, y: e.clientY } } : undefined}
-        onPointerUp={editing ? (e) => {
-          const t = tap.current
-          tap.current = null
-          if (t?.id === w.id && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 8) onSelect(w.id)
-        } : undefined}>
+        {...tapHandlers}>
         {Component ? <Component widget={w} editing={editing} /> : <div className="tile">Onbekend type {w.type}</div>}
       </div>
     )
