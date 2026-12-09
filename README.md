@@ -155,7 +155,17 @@ In een gewone Safari-tab staat er een ⛶-knop in de bovenbalk voor volledig sch
 - **Windows/macOS**: open het in Chrome of Edge → het installeer-icoon rechts in de adresbalk, of menu → **App installeren**.
 
 Chrome en Edge maken alleen een echte app (eigen venster, geen adresbalk) als het dashboard via `https` of `localhost` opent. Via `http://<lxc-ip>` wordt het op Android en desktop een snelkoppeling die in de browser opent; iOS maakt er wel altijd een webapp van.
-Gratis https: zet [Tailscale](https://tailscale.com) op de LXC en draai `tailscale serve --bg 80`. Het dashboard staat dan op `https://<naam>.<tailnet>.ts.net`, op al je apparaten met Tailscale, ook buitenshuis. Dat adres werkt ook als redirect-URI voor de Outlook-koppeling.
+Gratis https: zet [Tailscale](https://tailscale.com) op de LXC en draai `tailscale serve --bg 80`. Het dashboard staat dan op `https://<naam>.<tailnet>.ts.net`, op al je apparaten met Tailscale, ook buitenshuis. Dat adres werkt ook als redirect-URI voor de Google- en Outlook-koppeling. Start het koppelen dan ook vanaf dat https-adres.
+
+Blijft `tailscale up` hangen op *failed to connect to local tailscaled*, kijk dan met `journalctl -u tailscaled -n 20`. Staat daar `open /dev/net/tun: no such file or directory`, dan heeft de LXC geen tun-apparaat. Laat Tailscale dan zonder tun draaien; voor `tailscale serve` is dat genoeg:
+
+```bash
+sed -i 's|^FLAGS=.*|FLAGS="--tun=userspace-networking"|' /etc/default/tailscaled
+systemctl reset-failed tailscaled && systemctl restart tailscaled
+tailscale up
+```
+
+Zet daarna in de [Tailscale-adminconsole](https://login.tailscale.com/admin/dns) **MagicDNS** en **HTTPS Certificates** aan, anders kan `tailscale serve` geen certificaat maken.
 
 **Nooit ingezoomd**: dubbeltikken en knijpen zoomen niet in, en tekstvelden zoomen niet in als je erop tikt. Raakt de pagina toch ingezoomd, dan springt ze direct terug naar 100%.
 **Vegen naar links/rechts** gaat naar de volgende/vorige pagina. De puntjes onderaan laten zien waar je bent. Op schuiven en in de grafiek veeg je niet van pagina.
